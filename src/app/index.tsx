@@ -293,7 +293,33 @@ export default function HomeScreen() {
 
           </View>
           <View style={styles.winterCategoriesWrap}>
-            <View pointerEvents="none" style={styles.winterRedReveal} />
+            <View style={styles.winterRedReveal}>
+              <LinearGradient pointerEvents="none" colors={['#EF5056', '#C91F32', '#8D1524']} locations={[0, 0.55, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+              <Text style={styles.winterOfferEyebrow}>WINTER WHOLESALE OFFER</Text>
+              <View style={styles.winterOfferStats}>
+                <View style={styles.winterOfferStat}>
+                  <Text style={styles.winterOfferValue}>UP TO 40%</Text>
+                  <Text style={styles.winterOfferCaption}>margin on branded footwear</Text>
+                </View>
+                <View style={styles.winterOfferRule} />
+                <View style={styles.winterOfferStat}>
+                  <Text style={styles.winterOfferValue}>3× MARGIN</Text>
+                  <Text style={styles.winterOfferCaption}>on select winter styles</Text>
+                </View>
+              </View>
+              <View style={styles.winterOfferBenefits}>
+                <Text style={styles.winterOfferBenefit}>EXCITING RETAILER GIFTS</Text>
+                <View style={styles.winterOfferBenefitDivider} />
+                <Text style={styles.winterOfferBenefit}>TRENDING · HIGH DEMAND</Text>
+              </View>
+              <Pressable accessibilityRole="button" accessibilityLabel="View retailer winter scheme" onPress={() => {
+                recordUserInteraction({ action: 'scheme.open', targetType: 'screen', targetId: 'retailer-winter-scheme', route: '/retailer-winter-scheme' });
+                router.push('/retailer-winter-scheme');
+              }} style={({ pressed }) => [styles.winterOfferButton, pressed && styles.pressed]}>
+                <Text style={styles.winterOfferButtonText}>View retailer winter scheme</Text>
+                <Text style={styles.winterOfferButtonArrow}>›</Text>
+              </Pressable>
+            </View>
             <View style={styles.winterCategoriesSection}>
               <Text style={styles.winterCategoriesTitle}>Trending Winter Picks</Text>
               <Text style={styles.winterCategoriesSubtitle}>High-margin styles with strong customer demand this winter.</Text>
@@ -543,7 +569,19 @@ const styles = StyleSheet.create({
   winterCutToothUp: { width: 0, height: 0, borderLeftWidth: 5, borderRightWidth: 5, borderBottomWidth: 7, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderBottomColor: 'rgba(255,255,255,0.9)' },
   winterCutToothDown: { width: 0, height: 0, borderLeftWidth: 5, borderRightWidth: 5, borderTopWidth: 7, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderTopColor: 'rgba(255,255,255,0.9)' },
   winterCategoriesWrap: { width: 'auto', alignSelf: 'stretch', marginHorizontal: -18, marginTop: 0, backgroundColor: '#FFFFFF' },
-  winterRedReveal: { width: '100%', height: 80, backgroundColor: '#C92E3A', borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
+  winterRedReveal: { width: '100%', gap: 13, paddingHorizontal: 18, paddingTop: 20, paddingBottom: 22, overflow: 'hidden', backgroundColor: '#C92E3A', borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
+  winterOfferEyebrow: { color: '#FFE1A0', fontSize: 9, lineHeight: 12, fontWeight: '900', letterSpacing: 2.1 },
+  winterOfferStats: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: 14 },
+  winterOfferStat: { flex: 1, minHeight: 78, justifyContent: 'center', gap: 3, paddingHorizontal: 11, paddingVertical: 9, borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)', borderRadius: 13, backgroundColor: 'rgba(255,255,255,0.1)' },
+  winterOfferValue: { color: '#FFFFFF', fontSize: 23, lineHeight: 28, fontWeight: '900', letterSpacing: -0.7 },
+  winterOfferCaption: { color: 'rgba(255,255,255,0.92)', fontSize: 9, lineHeight: 13, fontWeight: '600' },
+  winterOfferRule: { display: 'none', width: 1, height: 39, backgroundColor: 'rgba(255,255,255,0.34)' },
+  winterOfferBenefits: { minHeight: 22, flexDirection: 'row', alignItems: 'center', gap: 9, paddingTop: 8, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.24)' },
+  winterOfferBenefit: { flexShrink: 1, color: '#FFFFFF', fontSize: 8, lineHeight: 12, fontWeight: '800', letterSpacing: 0.8 },
+  winterOfferBenefitDivider: { width: 3, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.65)' },
+  winterOfferButton: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, paddingHorizontal: 16, borderWidth: 1, borderColor: '#FFE1A0', borderRadius: 14, backgroundColor: '#FFE1A0', boxShadow: '0 4px 12px rgba(73, 8, 17, 0.3)' },
+  winterOfferButtonText: { color: '#A51F2C', fontSize: 12, fontWeight: '800', letterSpacing: 0.1 },
+  winterOfferButtonArrow: { color: '#A51F2C', fontSize: 21, lineHeight: 22, fontWeight: '600' },
   winterCategoriesSection: { width: '100%', gap: 11, paddingHorizontal: 18, paddingTop: 18, paddingBottom: 15, backgroundColor: '#FFFFFF' },
   winterCategoriesTitle: { color: colors.ink, fontSize: 17, lineHeight: 22, fontWeight: '800', letterSpacing: -0.25 },
   winterCategoriesSubtitle: { marginTop: -6, color: colors.muted, fontSize: 11, lineHeight: 15, fontWeight: '500' },

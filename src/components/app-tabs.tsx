@@ -21,6 +21,7 @@ export default function AppTabs() {
       <Tabs.Screen name="product/[productId]" options={{ href: null }} />
       <Tabs.Screen name="new-arrivals" options={{ href: null }} />
       <Tabs.Screen name="trending-wholesale" options={{ href: null }} />
+      <Tabs.Screen name="retailer-winter-scheme" options={{ href: null, title: 'Retailer Winter Scheme' }} />
     </Tabs>
   );
 }
