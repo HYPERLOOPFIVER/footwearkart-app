@@ -1,0 +1,9 @@
+const fs=require('fs'),zlib=require('zlib');
+const raw=fs.readFileSync('catalouge and image of product/walkaroo.pdf'); const s=raw.toString('latin1');
+const objs=new Map(); const re=/(\d+)\s+(\d+)\s+obj([\s\S]*?)endobj/g; let m;
+while((m=re.exec(s))) objs.set(+m[1],m[3]);
+console.log('objs',objs.size);
+function decA85(b){let t=b.toString('latin1').replace(/\s/g,'').replace(/~>[\s\S]*$/,'');let out=[];for(let i=0;i<t.length;){if(t[i]==='z'){out.push(0,0,0,0);i++;continue;}let n=Math.min(5,t.length-i);if(n===1)break;let v=0;for(let j=0;j<5;j++)v=v*85+(j<n?t.charCodeAt(i+j)-33:84);v=v>>>0;let a=[(v>>>24)&255,(v>>>16)&255,(v>>>8)&255,v&255];out.push(...a.slice(0,n-1));i+=n;}return Buffer.from(out)}
+function stream(n){let b=objs.get(n); if(!b)return null;let q=b.indexOf('stream'); if(q<0)return null; q+=6;if(b[q]==='\r')q++;if(b[q]==='\n')q++;let e=b.lastIndexOf('endstream');let raw=Buffer.from(b.slice(q,e).replace(/[\r\n]+$/,''),'latin1');if(/ASCII85Decode/.test(b))raw=decA85(raw);if(/FlateDecode/.test(b)){try{raw=zlib.inflateSync(raw)}catch{raw=zlib.inflateRawSync(raw)}}return raw.toString('latin1')}
+let pi=0; for(const [id,b] of objs){if(/\/Type\s*\/Page\b/.test(b)){pi++;const c=b.match(/\/Contents\s+(\d+)\s+\d+\s+R/);if(!c)continue;const t=stream(+c[1])||'';if(/\(SGE21012\)|\(WS9558\)/.test(t)){const rows=[];for(const m of t.matchAll(/q\.1 0 0 1 ([\d.-]+) ([\d.-]+) cm\.q\.0 0 0 rg\.BT([\s\S]*?)ET\.Q/g)){const vals=[...m[3].matchAll(/\(([^()]*)\) Tj/g)].map(x=>x[1]);if(vals.length)rows.push({x:+m[1],y:+m[2],v:vals});}const imgs=[...t.matchAll(/q\.1 0 0 1 ([\d.-]+) ([\d.-]+) cm\.q\.([\d.-]+) 0 0 ([\d.-]+) 0 0 cm\.\/(FormXob\.[A-Za-z0-9]+) Do/g)].map(m=>({x:+m[1],y:+m[2],w:+m[3],h:+m[4],name:m[5]}));console.log('PAGE',pi,'rows',rows.filter(r=>r.v.some(v=>v==='SGE21012'||v==='WS9558')),'imgs',imgs);}}}
+

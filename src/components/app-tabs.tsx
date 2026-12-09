@@ -1,32 +1,26 @@
-import { NativeTabs } from 'expo-router/unstable-native-tabs';
-import { useColorScheme } from 'react-native';
-
-import { Colors } from '@/constants/theme';
+import { Tabs } from 'expo-router';
+import { useLaunchSplash } from '@/components/launch-splash-context';
+import { useCart } from '@/components/cart-provider';
+import LinearTabBar from '@/components/tab-bar/TabBar';
 
 export default function AppTabs() {
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === 'unspecified' ? 'light' : scheme];
+  const { lineCount, lines, subtotal } = useCart();
+  const { stage } = useLaunchSplash();
+  const hideTabs = stage !== 'complete';
 
   return (
-    <NativeTabs
-      backgroundColor={colors.background}
-      indicatorColor={colors.backgroundElement}
-      labelStyle={{ selected: { color: colors.text } }}>
-      <NativeTabs.Trigger name="index">
-        <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon
-          src={require('@/assets/images/tabIcons/home.png')}
-          renderingMode="template"
-        />
-      </NativeTabs.Trigger>
-
-      <NativeTabs.Trigger name="explore">
-        <NativeTabs.Trigger.Label>Explore</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon
-          src={require('@/assets/images/tabIcons/explore.png')}
-          renderingMode="template"
-        />
-      </NativeTabs.Trigger>
-    </NativeTabs>
+    <Tabs
+      screenOptions={{ headerShown: false, animation: 'none' }}
+      tabBar={(props) => <LinearTabBar {...props} lineCount={lineCount} lines={lines} subtotal={subtotal} hidden={hideTabs || ['product/[productId]', 'search-results'].includes(props.state.routes[props.state.index]?.name ?? '')} />}>
+      <Tabs.Screen name="index" options={{ title: 'Home' }} />
+      <Tabs.Screen name="explore" options={{ title: 'Discover' }} />
+      <Tabs.Screen name="search-results" options={{ href: null, title: 'Search results' }} />
+      <Tabs.Screen name="cart" options={{ title: 'Cart' }} />
+      <Tabs.Screen name="profile" options={{ title: 'Account' }} />
+      <Tabs.Screen name="category/[category]" options={{ href: null }} />
+      <Tabs.Screen name="product/[productId]" options={{ href: null }} />
+      <Tabs.Screen name="new-arrivals" options={{ href: null }} />
+      <Tabs.Screen name="trending-wholesale" options={{ href: null }} />
+    </Tabs>
   );
 }

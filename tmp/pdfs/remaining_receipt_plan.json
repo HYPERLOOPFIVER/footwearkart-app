@@ -1,0 +1,748 @@
+[
+  {
+    "sku": "SGE21012-LGRY-07X10N",
+    "article": "SGE21012",
+    "color": "LGRY",
+    "run": "07X10N",
+    "boxes": 1,
+    "pairs": 12,
+    "mrp": 1099,
+    "invoices": [
+      "531"
+    ]
+  },
+  {
+    "sku": "SGE21055-WHT-06X10",
+    "article": "SGE21055",
+    "color": "WHT",
+    "run": "06X10",
+    "boxes": 2,
+    "pairs": 24,
+    "mrp": 1199,
+    "invoices": [
+      "531"
+    ]
+  },
+  {
+    "sku": "SGE22006-BGE-06X10",
+    "article": "SGE22006",
+    "color": "BGE",
+    "run": "06X10",
+    "boxes": 2,
+    "pairs": 24,
+    "mrp": 879,
+    "invoices": [
+      "531"
+    ]
+  },
+  {
+    "sku": "SGE22006-DGRY-06X10",
+    "article": "SGE22006",
+    "color": "DGRY",
+    "run": "06X10",
+    "boxes": 1,
+    "pairs": 12,
+    "mrp": 879,
+    "invoices": [
+      "531"
+    ]
+  },
+  {
+    "sku": "SGE22006-DGRY-07X10",
+    "article": "SGE22006",
+    "color": "DGRY",
+    "run": "07X10",
+    "boxes": 1,
+    "pairs": 12,
+    "mrp": 879,
+    "invoices": [
+      "531"
+    ]
+  },
+  {
+    "sku": "WC4843-GRG-02X05",
+    "article": "WC4843",
+    "color": "GRG",
+    "run": "02X05",
+    "boxes": 1,
+    "pairs": 30,
+    "mrp": 269,
+    "invoices": [
+      "532"
+    ]
+  },
+  {
+    "sku": "WG5060-TAN-06X09",
+    "article": "WG5060",
+    "color": "TAN",
+    "run": "06X09",
+    "boxes": 2,
+    "pairs": 60,
+    "mrp": 289,
+    "invoices": [
+      "532"
+    ]
+  },
+  {
+    "sku": "WG5332-BLK-06X09",
+    "article": "WG5332",
+    "color": "BLK",
+    "run": "06X09",
+    "boxes": 2,
+    "pairs": 60,
+    "mrp": 299,
+    "invoices": [
+      "532"
+    ]
+  },
+  {
+    "sku": "WG5332-TAN-06X10",
+    "article": "WG5332",
+    "color": "TAN",
+    "run": "06X10",
+    "boxes": 1,
+    "pairs": 30,
+    "mrp": 289,
+    "invoices": [
+      "532"
+    ]
+  },
+  {
+    "sku": "WG5460-BLU-06X10",
+    "article": "WG5460",
+    "color": "BLU",
+    "run": "06X10",
+    "boxes": 2,
+    "pairs": 48,
+    "mrp": 319,
+    "invoices": [
+      "532"
+    ]
+  },
+  {
+    "sku": "WG5460-BRTN-06X10",
+    "article": "WG5460",
+    "color": "BRTN",
+    "run": "06X10",
+    "boxes": 2,
+    "pairs": 48,
+    "mrp": 319,
+    "invoices": [
+      "532"
+    ]
+  },
+  {
+    "sku": "WG5475-BURG-06X09B",
+    "article": "WG5475",
+    "color": "BURG",
+    "run": "06X09B",
+    "boxes": 2,
+    "pairs": 48,
+    "mrp": 294,
+    "invoices": [
+      "532"
+    ]
+  },
+  {
+    "sku": "WG5661-BGE-06X10",
+    "article": "WG5661",
+    "color": "BGE",
+    "run": "06X10",
+    "boxes": 2,
+    "pairs": 48,
+    "mrp": 389,
+    "invoices": [
+      "532"
+    ]
+  },
+  {
+    "sku": "WC8844-LGRY-06X10",
+    "article": "WC8844",
+    "color": "LGRY",
+    "run": "06X10",
+    "boxes": 1,
+    "pairs": 24,
+    "mrp": 349,
+    "invoices": [
+      "532"
+    ]
+  },
+  {
+    "sku": "WGR50058-OLV-06X10",
+    "article": "WGR50058",
+    "color": "OLV",
+    "run": "06X10",
+    "boxes": 2,
+    "pairs": 48,
+    "mrp": 359,
+    "invoices": [
+      "532",
+      "533"
+    ]
+  },
+  {
+    "sku": "WGR50067-CHK-06X09",
+    "article": "WGR50067",
+    "color": "CHK",
+    "run": "06X09",
+    "boxes": 2,
+    "pairs": 60,
+    "mrp": 339,
+    "invoices": [
+      "532"
+    ]
+  },
+  {
+    "sku": "WGR51020-BLK-06X10",
+    "article": "WGR51020",
+    "color": "BLK",
+    "run": "06X10",
+    "boxes": 2,
+    "pairs": 60,
+    "mrp": 349,
+    "invoices": [
+      "532"
+    ]
+  },
+  {
+    "sku": "WGR51020-BRN-06X10",
+    "article": "WGR51020",
+    "color": "BRN",
+    "run": "06X10",
+    "boxes": 2,
+    "pairs": 60,
+    "mrp": 349,
+    "invoices": [
+      "532"
+    ]
+  },
+  {
+    "sku": "WGR53059-BLK-06X09",
+    "article": "WGR53059",
+    "color": "BLK",
+    "run": "06X09",
+    "boxes": 1,
+    "pairs": 30,
+    "mrp": 344,
+    "invoices": [
+      "532"
+    ]
+  },
+  {
+    "sku": "WGR53059-BRN-06X10",
+    "article": "WGR53059",
+    "color": "BRN",
+    "run": "06X10",
+    "boxes": 1,
+    "pairs": 30,
+    "mrp": 349,
+    "invoices": [
+      "532"
+    ]
+  },
+  {
+    "sku": "WGR33171-BLK-06X09C",
+    "article": "WGR33171",
+    "color": "BLK",
+    "run": "06X09C",
+    "boxes": 2,
+    "pairs": 60,
+    "mrp": 319,
+    "invoices": [
+      "532"
+    ]
+  },
+  {
+    "sku": "WGR53200-OLV-06X09",
+    "article": "WGR53200",
+    "color": "OLV",
+    "run": "06X09",
+    "boxes": 1,
+    "pairs": 30,
+    "mrp": 324,
+    "invoices": [
+      "532"
+    ]
+  },
+  {
+    "sku": "WGR53248-GRGY-06X10",
+    "article": "WGR53248",
+    "color": "GRGY",
+    "run": "06X10",
+    "boxes": 1,
+    "pairs": 30,
+    "mrp": 299,
+    "invoices": [
+      "532"
+    ]
+  },
+  {
+    "sku": "WGR53248-OLV-06X09C",
+    "article": "WGR53248",
+    "color": "OLV",
+    "run": "06X09C",
+    "boxes": 1,
+    "pairs": 30,
+    "mrp": 299,
+    "invoices": [
+      "532"
+    ]
+  },
+  {
+    "sku": "4610-BLK-06X10BC",
+    "article": "4610",
+    "color": "BLK",
+    "run": "06X10BC",
+    "boxes": 6,
+    "pairs": 144,
+    "mrp": 239,
+    "invoices": [
+      "532",
+      "533"
+    ]
+  },
+  {
+    "sku": "4610-BLK-07X10B",
+    "article": "4610",
+    "color": "BLK",
+    "run": "07X10B",
+    "boxes": 2,
+    "pairs": 48,
+    "mrp": 239,
+    "invoices": [
+      "532"
+    ]
+  },
+  {
+    "sku": "4610-BLK-08X10B",
+    "article": "4610",
+    "color": "BLK",
+    "run": "08X10B",
+    "boxes": 2,
+    "pairs": 48,
+    "mrp": 239,
+    "invoices": [
+      "533"
+    ]
+  },
+  {
+    "sku": "4610-BRN-07X08B",
+    "article": "4610",
+    "color": "BRN",
+    "run": "07X08B",
+    "boxes": 2,
+    "pairs": 48,
+    "mrp": 239,
+    "invoices": [
+      "533"
+    ]
+  },
+  {
+    "sku": "WG5661-OLV-06X09",
+    "article": "WG5661",
+    "color": "OLV",
+    "run": "06X09",
+    "boxes": 1,
+    "pairs": 24,
+    "mrp": 384,
+    "invoices": [
+      "533"
+    ]
+  },
+  {
+    "sku": "WG5661-OLV-06X10",
+    "article": "WG5661",
+    "color": "OLV",
+    "run": "06X10",
+    "boxes": 1,
+    "pairs": 24,
+    "mrp": 384,
+    "invoices": [
+      "533"
+    ]
+  },
+  {
+    "sku": "WGR53248-BLK-06X10C",
+    "article": "WGR53248",
+    "color": "BLK",
+    "run": "06X10C",
+    "boxes": 1,
+    "pairs": 30,
+    "mrp": 299,
+    "invoices": [
+      "533"
+    ]
+  },
+  {
+    "sku": "WGR53383-BRN-06X09",
+    "article": "WGR53383",
+    "color": "BRN",
+    "run": "06X09",
+    "boxes": 1,
+    "pairs": 30,
+    "mrp": 299,
+    "invoices": [
+      "533"
+    ]
+  },
+  {
+    "sku": "HGR10501-BLBK-06X08D",
+    "article": "HGR10501",
+    "color": "BLBK",
+    "run": "06X08D",
+    "boxes": 1,
+    "pairs": 36,
+    "mrp": 134,
+    "invoices": [
+      "533"
+    ]
+  },
+  {
+    "sku": "HGR10501-BLBK-06X09D",
+    "article": "HGR10501",
+    "color": "BLBK",
+    "run": "06X09D",
+    "boxes": 1,
+    "pairs": 36,
+    "mrp": 134,
+    "invoices": [
+      "533"
+    ]
+  },
+  {
+    "sku": "HGR10501-BLBK-06X10",
+    "article": "HGR10501",
+    "color": "BLBK",
+    "run": "06X10",
+    "boxes": 1,
+    "pairs": 36,
+    "mrp": 134,
+    "invoices": [
+      "533"
+    ]
+  },
+  {
+    "sku": "HGR10501-BLBK-07X10D",
+    "article": "HGR10501",
+    "color": "BLBK",
+    "run": "07X10D",
+    "boxes": 1,
+    "pairs": 36,
+    "mrp": 134,
+    "invoices": [
+      "533"
+    ]
+  },
+  {
+    "sku": "HGR10501-CYBK-06X09D",
+    "article": "HGR10501",
+    "color": "CYBK",
+    "run": "06X09D",
+    "boxes": 1,
+    "pairs": 36,
+    "mrp": 134,
+    "invoices": [
+      "533"
+    ]
+  },
+  {
+    "sku": "HGR10501-CYBK-06X10",
+    "article": "HGR10501",
+    "color": "CYBK",
+    "run": "06X10",
+    "boxes": 1,
+    "pairs": 36,
+    "mrp": 134,
+    "invoices": [
+      "533"
+    ]
+  },
+  {
+    "sku": "HGR10501-RDBK-06X08D",
+    "article": "HGR10501",
+    "color": "RDBK",
+    "run": "06X08D",
+    "boxes": 1,
+    "pairs": 36,
+    "mrp": 134,
+    "invoices": [
+      "533"
+    ]
+  },
+  {
+    "sku": "HGR10501-RDBK-06X09D",
+    "article": "HGR10501",
+    "color": "RDBK",
+    "run": "06X09D",
+    "boxes": 1,
+    "pairs": 36,
+    "mrp": 134,
+    "invoices": [
+      "533"
+    ]
+  },
+  {
+    "sku": "HGR10501-RDBK-06X10",
+    "article": "HGR10501",
+    "color": "RDBK",
+    "run": "06X10",
+    "boxes": 1,
+    "pairs": 36,
+    "mrp": 134,
+    "invoices": [
+      "533"
+    ]
+  },
+  {
+    "sku": "HGR10501-YLBK-06X10",
+    "article": "HGR10501",
+    "color": "YLBK",
+    "run": "06X10",
+    "boxes": 1,
+    "pairs": 36,
+    "mrp": 134,
+    "invoices": [
+      "533"
+    ]
+  },
+  {
+    "sku": "HGR10501-YLBK-07X10D",
+    "article": "HGR10501",
+    "color": "YLBK",
+    "run": "07X10D",
+    "boxes": 1,
+    "pairs": 36,
+    "mrp": 134,
+    "invoices": [
+      "533"
+    ]
+  },
+  {
+    "sku": "HGR10509-BLBK-07X10D",
+    "article": "HGR10509",
+    "color": "BLBK",
+    "run": "07X10D",
+    "boxes": 1,
+    "pairs": 36,
+    "mrp": 134,
+    "invoices": [
+      "533"
+    ]
+  },
+  {
+    "sku": "HGR10509-RDBK-06X09D",
+    "article": "HGR10509",
+    "color": "RDBK",
+    "run": "06X09D",
+    "boxes": 1,
+    "pairs": 36,
+    "mrp": 134,
+    "invoices": [
+      "533"
+    ]
+  },
+  {
+    "sku": "HGR10509-RDBK-06X10",
+    "article": "HGR10509",
+    "color": "RDBK",
+    "run": "06X10",
+    "boxes": 1,
+    "pairs": 36,
+    "mrp": 134,
+    "invoices": [
+      "533"
+    ]
+  },
+  {
+    "sku": "HGR10523-CYBK-06X09D",
+    "article": "HGR10523",
+    "color": "CYBK",
+    "run": "06X09D",
+    "boxes": 1,
+    "pairs": 36,
+    "mrp": 134,
+    "invoices": [
+      "533"
+    ]
+  },
+  {
+    "sku": "HGR10523-CYBK-06X10",
+    "article": "HGR10523",
+    "color": "CYBK",
+    "run": "06X10",
+    "boxes": 1,
+    "pairs": 36,
+    "mrp": 134,
+    "invoices": [
+      "533"
+    ]
+  },
+  {
+    "sku": "HGR10523-YLBK-06X09D",
+    "article": "HGR10523",
+    "color": "YLBK",
+    "run": "06X09D",
+    "boxes": 1,
+    "pairs": 36,
+    "mrp": 134,
+    "invoices": [
+      "533"
+    ]
+  },
+  {
+    "sku": "HGR10523-YLBK-06X10",
+    "article": "HGR10523",
+    "color": "YLBK",
+    "run": "06X10",
+    "boxes": 1,
+    "pairs": 36,
+    "mrp": 134,
+    "invoices": [
+      "533"
+    ]
+  },
+  {
+    "sku": "WGP53410-BRN-06X10",
+    "article": "WGP53410",
+    "color": "BRN",
+    "run": "06X10",
+    "boxes": 2,
+    "pairs": 48,
+    "mrp": 479,
+    "invoices": [
+      "533"
+    ]
+  },
+  {
+    "sku": "WGR53552-BRN-06X09",
+    "article": "WGR53552",
+    "color": "BRN",
+    "run": "06X09",
+    "boxes": 2,
+    "pairs": 48,
+    "mrp": 369,
+    "invoices": [
+      "533"
+    ]
+  },
+  {
+    "sku": "4610-BRN-08X11BA",
+    "article": "4610",
+    "color": "BRN",
+    "run": "08X11BA",
+    "boxes": 2,
+    "pairs": 48,
+    "mrp": 239,
+    "invoices": [
+      "533"
+    ]
+  },
+  {
+    "sku": "4610-BLK-08X11BA",
+    "article": "4610",
+    "color": "BLK",
+    "run": "08X11BA",
+    "boxes": 1,
+    "pairs": 24,
+    "mrp": 239,
+    "invoices": [
+      "533"
+    ]
+  },
+  {
+    "sku": "WL7673-MRN-05X08",
+    "article": "WL7673",
+    "color": "MRN",
+    "run": "05X08",
+    "boxes": 2,
+    "pairs": 60,
+    "mrp": 299,
+    "invoices": [
+      "533"
+    ]
+  },
+  {
+    "sku": "WGR53248-BLK-04X05C",
+    "article": "WGR53248",
+    "color": "BLK",
+    "run": "04X05C",
+    "boxes": 1,
+    "pairs": 30,
+    "mrp": 269,
+    "invoices": [
+      "533"
+    ]
+  },
+  {
+    "sku": "HGR10501-YLBK-06X09D",
+    "article": "HGR10501",
+    "color": "YLBK",
+    "run": "06X09D",
+    "boxes": 1,
+    "pairs": 36,
+    "mrp": 134,
+    "invoices": [
+      "533"
+    ]
+  },
+  {
+    "sku": "WS9558-BKBK-06X10AC",
+    "article": "WS9558",
+    "color": "BKBK",
+    "run": "06X10AC",
+    "boxes": 2,
+    "pairs": 24,
+    "mrp": 849,
+    "invoices": [
+      "534"
+    ]
+  },
+  {
+    "sku": "SGE22020-WHT-06X10",
+    "article": "SGE22020",
+    "color": "WHT",
+    "run": "06X10",
+    "boxes": 2,
+    "pairs": 24,
+    "mrp": 999,
+    "invoices": [
+      "534"
+    ]
+  },
+  {
+    "sku": "SGE22024-OLV-06X09",
+    "article": "SGE22024",
+    "color": "OLV",
+    "run": "06X09",
+    "boxes": 1,
+    "pairs": 12,
+    "mrp": 849,
+    "invoices": [
+      "534"
+    ]
+  },
+  {
+    "sku": "SGE22020-NBLU-06X10",
+    "article": "SGE22020",
+    "color": "NBLU",
+    "run": "06X10",
+    "boxes": 1,
+    "pairs": 12,
+    "mrp": 999,
+    "invoices": [
+      "534"
+    ]
+  },
+  {
+    "sku": "WS9608-GRY-06X10AC",
+    "article": "WS9608",
+    "color": "GRY",
+    "run": "06X10AC",
+    "boxes": 1,
+    "pairs": 12,
+    "mrp": 1049,
+    "invoices": [
+      "534"
+    ]
+  }
+]

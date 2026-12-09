@@ -9,18 +9,45 @@ import { Platform } from 'react-native';
 
 export const Colors = {
   light: {
-    text: '#000000',
-    background: '#ffffff',
-    backgroundElement: '#F0F0F3',
-    backgroundSelected: '#E0E1E6',
-    textSecondary: '#60646C',
+    text: '#101B5A',
+    background: '#FFFFFF',
+    backgroundElement: '#FFFFFF',
+    backgroundSelected: '#F0F5FF',
+    textSecondary: '#69738A',
+    accent: '#063DBA',
+    onAccent: '#FFFFFF',
+    accentSoft: '#E6ECF8',
   },
   dark: {
-    text: '#ffffff',
-    background: '#000000',
-    backgroundElement: '#212225',
-    backgroundSelected: '#2E3135',
-    textSecondary: '#B0B4BA',
+    text: '#101B5A',
+    background: '#FFFFFF',
+    backgroundElement: '#FFFFFF',
+    backgroundSelected: '#F0F5FF',
+    textSecondary: '#69738A',
+    accent: '#063DBA',
+    onAccent: '#FFFFFF',
+    accentSoft: '#E6ECF8',
+  },
+} as const;
+
+export const Brand = {
+  colors: {
+    ink: '#101B5A',
+    primary: '#063DBA',
+    secondary: '#69738A',
+    canvas: '#F6F8FC',
+    surface: '#FFFFFF',
+    line: '#E6ECF8',
+    tint: '#F0F5FF',
+    success: '#1F7A4D',
+    warning: '#8A6519',
+    danger: '#A32A35',
+  },
+  radius: {
+    control: 16,
+    card: 22,
+    hero: 28,
+    pill: 999,
   },
 } as const;
 
@@ -38,7 +65,7 @@ export const Fonts = Platform.select({
     mono: 'ui-monospace',
   },
   default: {
-    sans: 'normal',
+    sans: 'sans-serif',
     serif: 'serif',
     rounded: 'normal',
     mono: 'monospace',

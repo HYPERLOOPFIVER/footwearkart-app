@@ -1,0 +1,1194 @@
+[
+  {
+    "article": "WGP53410",
+    "color": "OLV",
+    "productIds": [
+      "wgp53410_olv"
+    ],
+    "key": "WGP53410|OLV",
+    "missing": true
+  },
+  {
+    "article": "WL7200",
+    "color": "BLK",
+    "productIds": [
+      "wl7200_blk"
+    ],
+    "key": "WL7200|BLK",
+    "page": 63,
+    "outerX": 87.94488,
+    "outerY": 75.67559,
+    "rowY": 160.7,
+    "delta": 19.099999999999966,
+    "image": {
+      "x": 585,
+      "y": 98.4,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.705c4c5bc2d3bbe4b6263767d3f3391d"
+    },
+    "matchCount": 2
+  },
+  {
+    "article": "WL7200",
+    "color": "BRS",
+    "productIds": [
+      "wl7200_brs"
+    ],
+    "key": "WL7200|BRS",
+    "page": 63,
+    "outerX": 87.94488,
+    "outerY": 75.67559,
+    "rowY": 66.3,
+    "delta": 19.099999999999994,
+    "image": {
+      "x": 585,
+      "y": 4,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.5992805633ed7f162dbe1754aed6c717"
+    },
+    "matchCount": 2
+  },
+  {
+    "article": "WLR70401",
+    "color": "BRN",
+    "productIds": [
+      "wlr70401_brn"
+    ],
+    "key": "WLR70401|BRN",
+    "page": 149,
+    "outerX": 87.94488,
+    "outerY": 55.67559,
+    "rowY": 440.3,
+    "delta": 4.5,
+    "image": {
+      "x": 585,
+      "y": 401.6,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.cdb22c9632cf02aaa8bb0b6898ee43ae"
+    },
+    "matchCount": 4
+  },
+  {
+    "article": "WLR70401",
+    "color": "CRM",
+    "productIds": [
+      "wlr70401_crm"
+    ],
+    "key": "WLR70401|CRM",
+    "page": 149,
+    "outerX": 87.94488,
+    "outerY": 55.67559,
+    "rowY": 345.9,
+    "delta": 4.5,
+    "image": {
+      "x": 585,
+      "y": 307.2,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.74fd7185f67e297aa31d78d1f6ab44d5"
+    },
+    "matchCount": 4
+  },
+  {
+    "article": "WGP53408",
+    "color": "BRTN",
+    "productIds": [
+      "wgp53408_brtn"
+    ],
+    "key": "WGP53408|BRTN",
+    "page": 9,
+    "outerX": 87.94488,
+    "outerY": 75.67559,
+    "rowY": 231.5,
+    "delta": 4.5,
+    "image": {
+      "x": 585,
+      "y": 192.8,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.2255a8253a27655a16f43c68140de5ba"
+    },
+    "matchCount": 1
+  },
+  {
+    "article": "WC4805",
+    "color": "GYNB",
+    "productIds": [
+      "wc4805_gynb"
+    ],
+    "key": "WC4805|GYNB",
+    "page": 44,
+    "outerX": 87.94488,
+    "outerY": 41.67559,
+    "rowY": 54.5,
+    "delta": 7.299999999999997,
+    "image": {
+      "x": 585,
+      "y": 4,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.7aa8c020d0e9a8cfde0a59262d902f8e"
+    },
+    "matchCount": 4
+  },
+  {
+    "article": "HGR10501",
+    "color": "RDBK",
+    "productIds": [
+      "hgr10501_rdbk",
+      "hgr10501_rdbk_06x08d",
+      "hgr10501_rdbk_06x09d",
+      "hgr10501_rdbk_06x10"
+    ],
+    "key": "HGR10501|RDBK",
+    "page": 88,
+    "outerX": 87.94488,
+    "outerY": 108.4756,
+    "rowY": 222.1,
+    "delta": 4.500000000000028,
+    "image": {
+      "x": 585,
+      "y": 183.4,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.e38ee68dfcc96eadfbd9ffba2bf0887b"
+    },
+    "matchCount": 1
+  },
+  {
+    "article": "FGR42203",
+    "color": "DGBR",
+    "productIds": [
+      "fgr42203_dgbr"
+    ],
+    "key": "FGR42203|DGBR",
+    "missing": true
+  },
+  {
+    "article": "WGR50041",
+    "color": "BLGY",
+    "productIds": [
+      "wgr50041_blgy"
+    ],
+    "key": "WGR50041|BLGY",
+    "page": 117,
+    "outerX": 87.94488,
+    "outerY": 75.67559,
+    "rowY": 42.7,
+    "delta": 4.5,
+    "image": {
+      "x": 585,
+      "y": 4,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.f517efc268e8ef92fe64d2e3246c7d91"
+    },
+    "matchCount": 1
+  },
+  {
+    "article": "WGR50041",
+    "color": "BRN",
+    "productIds": [
+      "wgr50041_brn"
+    ],
+    "key": "WGR50041|BRN",
+    "page": 118,
+    "outerX": 87.94488,
+    "outerY": 75.67559,
+    "rowY": 325.9,
+    "delta": 4.5,
+    "image": {
+      "x": 585,
+      "y": 287.2,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.f121d12f7bf15a463b625f5b54bdf2a6"
+    },
+    "matchCount": 1
+  },
+  {
+    "article": "WGR53378",
+    "color": "BLK",
+    "productIds": [
+      "wgr53378_blk"
+    ],
+    "key": "WGR53378|BLK",
+    "page": 137,
+    "outerX": 87.94488,
+    "outerY": 55.67559,
+    "rowY": 345.9,
+    "delta": 4.5,
+    "image": {
+      "x": 585,
+      "y": 307.2,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.167a98f69c3b31b57a415e5edc0ac064"
+    },
+    "matchCount": 4
+  },
+  {
+    "article": "WLR72048",
+    "color": "MROS",
+    "productIds": [
+      "wlr72048_mros"
+    ],
+    "key": "WLR72048|MROS",
+    "missing": true
+  },
+  {
+    "article": "GG5688",
+    "color": "BRN",
+    "productIds": [
+      "gg5688_brn"
+    ],
+    "key": "GG5688|BRN",
+    "page": 62,
+    "outerX": 87.94488,
+    "outerY": 75.67559,
+    "rowY": 420.3,
+    "delta": 4.5,
+    "image": {
+      "x": 585,
+      "y": 381.6,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.6bfd6f0fd2d8325a501510e41bc9e3f9"
+    },
+    "matchCount": 6
+  },
+  {
+    "article": "GG5688",
+    "color": "TAN",
+    "productIds": [
+      "gg5688_tan"
+    ],
+    "key": "GG5688|TAN",
+    "missing": true
+  },
+  {
+    "article": "WG5661",
+    "color": "LTBL",
+    "productIds": [
+      "wg5661_ltbl"
+    ],
+    "key": "WG5661|LTBL",
+    "missing": true
+  },
+  {
+    "article": "WG5060",
+    "color": "TAN",
+    "productIds": [
+      "wg5060_tan"
+    ],
+    "key": "WG5060|TAN",
+    "page": 49,
+    "outerX": 87.94488,
+    "outerY": 75.67559,
+    "rowY": 137.1,
+    "delta": 4.500000000000028,
+    "image": {
+      "x": 585,
+      "y": 98.4,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.8c31a6640d1aab2947868bbe99e6d671"
+    },
+    "matchCount": 1
+  },
+  {
+    "article": "WGP53190",
+    "color": "OLV",
+    "productIds": [
+      "wgp53190_olv"
+    ],
+    "key": "WGP53190|OLV",
+    "page": 6,
+    "outerX": 87.94488,
+    "outerY": 75.67559,
+    "rowY": 420.3,
+    "delta": 4.5,
+    "image": {
+      "x": 585,
+      "y": 381.6,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.dff93f1514eb88ac984d2bfbecb4194f"
+    },
+    "matchCount": 1
+  },
+  {
+    "article": "WGR53383",
+    "color": "BKCR",
+    "productIds": [
+      "wgr53383_bkcr"
+    ],
+    "key": "WGR53383|BKCR",
+    "page": 137,
+    "outerX": 87.94488,
+    "outerY": 55.67559,
+    "rowY": 194.3,
+    "delta": 52.69999999999999,
+    "image": {
+      "x": 585,
+      "y": 98.4,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.82f6210bb9b6cd7ccebf2e3fa5f04bf0"
+    },
+    "matchCount": 1
+  },
+  {
+    "article": "SGE21012",
+    "color": "LGRY",
+    "productIds": [
+      "sge21012_lgry_07x10n"
+    ],
+    "key": "SGE21012|LGRY",
+    "page": 96,
+    "outerX": 87.94488,
+    "outerY": 75.67559,
+    "rowY": 42.7,
+    "delta": 4.5,
+    "image": {
+      "x": 585,
+      "y": 4,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.5d29a01bc1405f33947d0b581d757000"
+    },
+    "matchCount": 5
+  },
+  {
+    "article": "SGE21055",
+    "color": "WHT",
+    "productIds": [
+      "sge21055_wht_06x10"
+    ],
+    "key": "SGE21055|WHT",
+    "missing": true
+  },
+  {
+    "article": "SGE22006",
+    "color": "BGE",
+    "productIds": [
+      "sge22006_bge_06x10"
+    ],
+    "key": "SGE22006|BGE",
+    "page": 101,
+    "outerX": 87.94488,
+    "outerY": 28.07559,
+    "rowY": 255.1,
+    "delta": 19.099999999999994,
+    "image": {
+      "x": 585,
+      "y": 192.8,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.967b12ee825331f7566258869e91216e"
+    },
+    "matchCount": 2
+  },
+  {
+    "article": "SGE22006",
+    "color": "DGRY",
+    "productIds": [
+      "sge22006_dgry_06x10",
+      "sge22006_dgry_07x10"
+    ],
+    "key": "SGE22006|DGRY",
+    "page": 101,
+    "outerX": 87.94488,
+    "outerY": 28.07559,
+    "rowY": 42.7,
+    "delta": 4.5,
+    "image": {
+      "x": 585,
+      "y": 4,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.485bac05d0fd0779cef7752d7b8279c2"
+    },
+    "matchCount": 1
+  },
+  {
+    "article": "WC4843",
+    "color": "GRG",
+    "productIds": [
+      "wc4843_grg_02x05"
+    ],
+    "key": "WC4843|GRG",
+    "page": 47,
+    "outerX": 87.94488,
+    "outerY": 75.67559,
+    "rowY": 231.5,
+    "delta": 4.5,
+    "image": {
+      "x": 585,
+      "y": 192.8,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.064227d931b4112f695ef6feecd0e41a"
+    },
+    "matchCount": 2
+  },
+  {
+    "article": "WG5332",
+    "color": "BLK",
+    "productIds": [
+      "wg5332_blk_06x09"
+    ],
+    "key": "WG5332|BLK",
+    "page": 51,
+    "outerX": 87.94488,
+    "outerY": 75.67559,
+    "rowY": 325.9,
+    "delta": 4.5,
+    "image": {
+      "x": 585,
+      "y": 287.2,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.4918ef33a4f22215fb885efa5c22d404"
+    },
+    "matchCount": 1
+  },
+  {
+    "article": "WG5332",
+    "color": "TAN",
+    "productIds": [
+      "wg5332_tan_06x10"
+    ],
+    "key": "WG5332|TAN",
+    "page": 51,
+    "outerX": 87.94488,
+    "outerY": 75.67559,
+    "rowY": 255.1,
+    "delta": 19.099999999999994,
+    "image": {
+      "x": 585,
+      "y": 192.8,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.f1794b6a89b58f7e12ef0fc6d246fd2e"
+    },
+    "matchCount": 2
+  },
+  {
+    "article": "WG5460",
+    "color": "BLU",
+    "productIds": [
+      "wg5460_blu_06x10"
+    ],
+    "key": "WG5460|BLU",
+    "page": 53,
+    "outerX": 87.94488,
+    "outerY": 75.67559,
+    "rowY": 420.3,
+    "delta": 4.5,
+    "image": {
+      "x": 585,
+      "y": 381.6,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.70724bb6b88047d1ee660fca4769a636"
+    },
+    "matchCount": 7
+  },
+  {
+    "article": "WG5460",
+    "color": "BRTN",
+    "productIds": [
+      "wg5460_brtn_06x10"
+    ],
+    "key": "WG5460|BRTN",
+    "page": 53,
+    "outerX": 87.94488,
+    "outerY": 75.67559,
+    "rowY": 231.5,
+    "delta": 4.5,
+    "image": {
+      "x": 585,
+      "y": 192.8,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.cf5b521b0cdba29f613337bf16e2562f"
+    },
+    "matchCount": 4
+  },
+  {
+    "article": "WG5475",
+    "color": "BURG",
+    "productIds": [
+      "wg5475_burg_06x09b"
+    ],
+    "key": "WG5475|BURG",
+    "page": 54,
+    "outerX": 87.94488,
+    "outerY": 75.67559,
+    "rowY": 243.3,
+    "delta": 7.300000000000011,
+    "image": {
+      "x": 585,
+      "y": 192.8,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.d1dd2a656a2f507d61ef88e6f80fcf4e"
+    },
+    "matchCount": 5
+  },
+  {
+    "article": "WG5661",
+    "color": "BGE",
+    "productIds": [
+      "wg5661_bge_06x10"
+    ],
+    "key": "WG5661|BGE",
+    "page": 58,
+    "outerX": 87.94488,
+    "outerY": 75.67559,
+    "rowY": 420.3,
+    "delta": 4.5,
+    "image": {
+      "x": 585,
+      "y": 381.6,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.fdc0e9a75c58318a1af68adb6e35eb09"
+    },
+    "matchCount": 1
+  },
+  {
+    "article": "WC8844",
+    "color": "LGRY",
+    "productIds": [
+      "wc8844_lgry_06x10"
+    ],
+    "key": "WC8844|LGRY",
+    "page": 77,
+    "outerX": 87.94488,
+    "outerY": 119.0756,
+    "rowY": 66.3,
+    "delta": 19.099999999999994,
+    "image": {
+      "x": 585,
+      "y": 4,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.3247398265e6482ed2b0f90027c2cbdb"
+    },
+    "matchCount": 2
+  },
+  {
+    "article": "WGR50058",
+    "color": "OLV",
+    "productIds": [
+      "wgr50058_olv_06x10"
+    ],
+    "key": "WGR50058|OLV",
+    "page": 118,
+    "outerX": 87.94488,
+    "outerY": 75.67559,
+    "rowY": 42.7,
+    "delta": 4.5,
+    "image": {
+      "x": 585,
+      "y": 4,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.fdcd5f69fc008b1a2a9f6ba18b99c0c0"
+    },
+    "matchCount": 3
+  },
+  {
+    "article": "WGR50067",
+    "color": "CHK",
+    "productIds": [
+      "wgr50067_chk_06x09"
+    ],
+    "key": "WGR50067|CHK",
+    "page": 120,
+    "outerX": 87.94488,
+    "outerY": 75.67559,
+    "rowY": 42.7,
+    "delta": 4.5,
+    "image": {
+      "x": 585,
+      "y": 4,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.4bc2eda37d6a6ff3965b30f9c8f4f008"
+    },
+    "matchCount": 1
+  },
+  {
+    "article": "WGR51020",
+    "color": "BLK",
+    "productIds": [
+      "wgr51020_blk_06x10"
+    ],
+    "key": "WGR51020|BLK",
+    "page": 122,
+    "outerX": 87.94488,
+    "outerY": 29.67559,
+    "rowY": 371.9,
+    "delta": 4.5,
+    "image": {
+      "x": 585,
+      "y": 333.2,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.eff89b614f59eba2cce4dcfae7136e7c"
+    },
+    "matchCount": 6
+  },
+  {
+    "article": "WGR51020",
+    "color": "BRN",
+    "productIds": [
+      "wgr51020_brn_06x10"
+    ],
+    "key": "WGR51020|BRN",
+    "page": 122,
+    "outerX": 87.94488,
+    "outerY": 29.67559,
+    "rowY": 277.5,
+    "delta": 4.5,
+    "image": {
+      "x": 585,
+      "y": 238.8,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.8bc70c1e88f0065ef898a56919ce45bd"
+    },
+    "matchCount": 6
+  },
+  {
+    "article": "WGR53059",
+    "color": "BLK",
+    "productIds": [
+      "wgr53059_blk_06x09"
+    ],
+    "key": "WGR53059|BLK",
+    "page": 123,
+    "outerX": 87.94488,
+    "outerY": 49.67559,
+    "rowY": 255.1,
+    "delta": 19.099999999999994,
+    "image": {
+      "x": 585,
+      "y": 192.8,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.4e2d592d063e420cd04c34ebd197005f"
+    },
+    "matchCount": 2
+  },
+  {
+    "article": "WGR53059",
+    "color": "BRN",
+    "productIds": [
+      "wgr53059_brn_06x10"
+    ],
+    "key": "WGR53059|BRN",
+    "page": 123,
+    "outerX": 87.94488,
+    "outerY": 49.67559,
+    "rowY": 137.1,
+    "delta": 4.500000000000028,
+    "image": {
+      "x": 585,
+      "y": 98.4,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.2c324fa1e250673a79b3510b2df85387"
+    },
+    "matchCount": 1
+  },
+  {
+    "article": "WGR33171",
+    "color": "BLK",
+    "productIds": [
+      "wgr33171_blk_06x09c"
+    ],
+    "key": "WGR33171|BLK",
+    "missing": true
+  },
+  {
+    "article": "WGR53200",
+    "color": "OLV",
+    "productIds": [
+      "wgr53200_olv_06x09"
+    ],
+    "key": "WGR53200|OLV",
+    "page": 127,
+    "outerX": 87.94488,
+    "outerY": 110.0756,
+    "rowY": 157.1,
+    "delta": 4.500000000000028,
+    "image": {
+      "x": 585,
+      "y": 118.4,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.d775e11be307113eaf2494d5ebebe112"
+    },
+    "matchCount": 1
+  },
+  {
+    "article": "WGR53248",
+    "color": "GRGY",
+    "productIds": [
+      "wgr53248_grgy_06x10"
+    ],
+    "key": "WGR53248|GRGY",
+    "page": 130,
+    "outerX": 87.94488,
+    "outerY": 41.67559,
+    "rowY": 42.7,
+    "delta": 4.5,
+    "image": {
+      "x": 585,
+      "y": 4,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.9d7c7b40cfba221c84fe94a3b18c85b1"
+    },
+    "matchCount": 3
+  },
+  {
+    "article": "WGR53248",
+    "color": "OLV",
+    "productIds": [
+      "wgr53248_olv_06x09c"
+    ],
+    "key": "WGR53248|OLV",
+    "page": 132,
+    "outerX": 87.94488,
+    "outerY": 75.67559,
+    "rowY": 420.3,
+    "delta": 4.5,
+    "image": {
+      "x": 585,
+      "y": 381.6,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.2f11a137c2e0b076cf4d0aa8c4da6318"
+    },
+    "matchCount": 8
+  },
+  {
+    "article": "4610",
+    "color": "BLK",
+    "productIds": [
+      "4610_blk_06x10bc",
+      "4610_blk_07x10b",
+      "4610_blk_08x10b",
+      "4610_blk_08x11ba"
+    ],
+    "key": "4610|BLK",
+    "page": 43,
+    "outerX": 87.94488,
+    "outerY": 68.07559,
+    "rowY": 432.6,
+    "delta": 4.000000000000057,
+    "image": {
+      "x": 585,
+      "y": 385.4,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.91b0601ce6d6b6bd4955dcb22985cb53"
+    },
+    "matchCount": 7
+  },
+  {
+    "article": "4610",
+    "color": "BRN",
+    "productIds": [
+      "4610_brn_07x08b",
+      "4610_brn_08x11ba"
+    ],
+    "key": "4610|BRN",
+    "page": 43,
+    "outerX": 87.94488,
+    "outerY": 68.07559,
+    "rowY": 325.9,
+    "delta": 4.5,
+    "image": {
+      "x": 585,
+      "y": 287.2,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.78c7e9f3362efc7c2f495eefa499f741"
+    },
+    "matchCount": 6
+  },
+  {
+    "article": "WG5661",
+    "color": "OLV",
+    "productIds": [
+      "wg5661_olv_06x09",
+      "wg5661_olv_06x10"
+    ],
+    "key": "WG5661|OLV",
+    "page": 59,
+    "outerX": 87.94488,
+    "outerY": 118.0756,
+    "rowY": 283.5,
+    "delta": 4.5,
+    "image": {
+      "x": 585,
+      "y": 244.8,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.35d7b95327a80f64ccf26d7b841041c1"
+    },
+    "matchCount": 4
+  },
+  {
+    "article": "WGR53248",
+    "color": "BLK",
+    "productIds": [
+      "wgr53248_blk_06x10c",
+      "wgr53248_blk_04x05c"
+    ],
+    "key": "WGR53248|BLK",
+    "page": 129,
+    "outerX": 87.94488,
+    "outerY": 55.67559,
+    "rowY": 42.7,
+    "delta": 4.5,
+    "image": {
+      "x": 585,
+      "y": 4,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.13659d462fb3276c8678d45e8b9f121a"
+    },
+    "matchCount": 10
+  },
+  {
+    "article": "WGR53383",
+    "color": "BRN",
+    "productIds": [
+      "wgr53383_brn_06x09"
+    ],
+    "key": "WGR53383|BRN",
+    "page": 138,
+    "outerX": 87.94488,
+    "outerY": 75.67559,
+    "rowY": 325.9,
+    "delta": 4.5,
+    "image": {
+      "x": 585,
+      "y": 287.2,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.9b95b6a1821581bbb158063a8cc3de3c"
+    },
+    "matchCount": 3
+  },
+  {
+    "article": "HGR10501",
+    "color": "BLBK",
+    "productIds": [
+      "hgr10501_blbk_06x08d",
+      "hgr10501_blbk_06x09d",
+      "hgr10501_blbk_06x10",
+      "hgr10501_blbk_07x10d"
+    ],
+    "key": "HGR10501|BLBK",
+    "page": 87,
+    "outerX": 87.94488,
+    "outerY": 75.67559,
+    "rowY": 42.7,
+    "delta": 4.5,
+    "image": {
+      "x": 585,
+      "y": 4,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.22e49e7363830ba5c0a8e092bebf64af"
+    },
+    "matchCount": 3
+  },
+  {
+    "article": "HGR10501",
+    "color": "CYBK",
+    "productIds": [
+      "hgr10501_cybk_06x09d",
+      "hgr10501_cybk_06x10"
+    ],
+    "key": "HGR10501|CYBK",
+    "page": 88,
+    "outerX": 87.94488,
+    "outerY": 108.4756,
+    "rowY": 279.3,
+    "delta": 52.69999999999999,
+    "image": {
+      "x": 585,
+      "y": 183.4,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.e38ee68dfcc96eadfbd9ffba2bf0887b"
+    },
+    "matchCount": 1
+  },
+  {
+    "article": "HGR10501",
+    "color": "YLBK",
+    "productIds": [
+      "hgr10501_ylbk_06x10",
+      "hgr10501_ylbk_07x10d",
+      "hgr10501_ylbk_06x09d"
+    ],
+    "key": "HGR10501|YLBK",
+    "page": 88,
+    "outerX": 87.94488,
+    "outerY": 108.4756,
+    "rowY": 392.2,
+    "delta": 51.19999999999999,
+    "image": {
+      "x": 585,
+      "y": 297.8,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.59890c46617af993a27b7e00637c32c7"
+    },
+    "matchCount": 2
+  },
+  {
+    "article": "HGR10509",
+    "color": "BLBK",
+    "productIds": [
+      "hgr10509_blbk_07x10d"
+    ],
+    "key": "HGR10509|BLBK",
+    "page": 89,
+    "outerX": 87.94488,
+    "outerY": 102.0756,
+    "rowY": 228.7,
+    "delta": 19.099999999999966,
+    "image": {
+      "x": 585,
+      "y": 166.4,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.1b5ef051aeeeb0a4d92c857c7a737eaf"
+    },
+    "matchCount": 2
+  },
+  {
+    "article": "HGR10509",
+    "color": "RDBK",
+    "productIds": [
+      "hgr10509_rdbk_06x09d",
+      "hgr10509_rdbk_06x10"
+    ],
+    "key": "HGR10509|RDBK",
+    "page": 89,
+    "outerX": 87.94488,
+    "outerY": 102.0756,
+    "rowY": 110.7,
+    "delta": 4.5,
+    "image": {
+      "x": 585,
+      "y": 72,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.607330aa02223b3afc1ff8b12fd5daab"
+    },
+    "matchCount": 3
+  },
+  {
+    "article": "HGR10523",
+    "color": "CYBK",
+    "productIds": [
+      "hgr10523_cybk_06x09d",
+      "hgr10523_cybk_06x10"
+    ],
+    "key": "HGR10523|CYBK",
+    "missing": true
+  },
+  {
+    "article": "HGR10523",
+    "color": "YLBK",
+    "productIds": [
+      "hgr10523_ylbk_06x09d",
+      "hgr10523_ylbk_06x10"
+    ],
+    "key": "HGR10523|YLBK",
+    "missing": true
+  },
+  {
+    "article": "WGP53410",
+    "color": "BRN",
+    "productIds": [
+      "wgp53410_brn_06x10"
+    ],
+    "key": "WGP53410|BRN",
+    "page": 10,
+    "outerX": 87.94488,
+    "outerY": 75.67559,
+    "rowY": 443.9,
+    "delta": 19.099999999999966,
+    "image": {
+      "x": 585,
+      "y": 381.6,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.9370d067f6f6b3954c5974e8ba21e657"
+    },
+    "matchCount": 2
+  },
+  {
+    "article": "WGR53552",
+    "color": "BRN",
+    "productIds": [
+      "wgr53552_brn_06x09"
+    ],
+    "key": "WGR53552|BRN",
+    "page": 145,
+    "outerX": 87.94488,
+    "outerY": 55.67559,
+    "rowY": 42.7,
+    "delta": 4.5,
+    "image": {
+      "x": 585,
+      "y": 4,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.a76a5d7e57d9789e0a76ce1a6824a571"
+    },
+    "matchCount": 1
+  },
+  {
+    "article": "WL7673",
+    "color": "MRN",
+    "productIds": [
+      "wl7673_mrn_05x08"
+    ],
+    "key": "WL7673|MRN",
+    "page": 68,
+    "outerX": 87.94488,
+    "outerY": 75.67559,
+    "rowY": 160.7,
+    "delta": 19.099999999999966,
+    "image": {
+      "x": 585,
+      "y": 98.4,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.4467c1a364f38514e3da0044ac0f9f01"
+    },
+    "matchCount": 2
+  },
+  {
+    "article": "WS9558",
+    "color": "BKBK",
+    "productIds": [
+      "ws9558_bkbk_06x10ac"
+    ],
+    "key": "WS9558|BKBK",
+    "page": 79,
+    "outerX": 87.94488,
+    "outerY": 75.67559,
+    "rowY": 42.7,
+    "delta": 4.5,
+    "image": {
+      "x": 585,
+      "y": 4,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.cc8f9c394d2ec73fb5bea65d6e2b4d82"
+    },
+    "matchCount": 1
+  },
+  {
+    "article": "SGE22020",
+    "color": "WHT",
+    "productIds": [
+      "sge22020_wht_06x10"
+    ],
+    "key": "SGE22020|WHT",
+    "page": 103,
+    "outerX": 87.94488,
+    "outerY": 102.0756,
+    "rowY": 393.9,
+    "delta": 4.5,
+    "image": {
+      "x": 585,
+      "y": 355.2,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.9ba0b27c87974ca04bb8682b6f2dff2d"
+    },
+    "matchCount": 1
+  },
+  {
+    "article": "SGE22024",
+    "color": "OLV",
+    "productIds": [
+      "sge22024_olv_06x09"
+    ],
+    "key": "SGE22024|OLV",
+    "page": 103,
+    "outerX": 87.94488,
+    "outerY": 102.0756,
+    "rowY": 265.5,
+    "delta": 4.5,
+    "image": {
+      "x": 585,
+      "y": 226.8,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.07676f0c49ac3e44cfac2cef8b49a4b4"
+    },
+    "matchCount": 1
+  },
+  {
+    "article": "SGE22020",
+    "color": "NBLU",
+    "productIds": [
+      "sge22020_nblu_06x10"
+    ],
+    "key": "SGE22020|NBLU",
+    "page": 102,
+    "outerX": 87.94488,
+    "outerY": 75.67559,
+    "rowY": 42.7,
+    "delta": 4.5,
+    "image": {
+      "x": 585,
+      "y": 4,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.9843f2ea86ca296d12cabb2c8030e8e4"
+    },
+    "matchCount": 3
+  },
+  {
+    "article": "WS9608",
+    "color": "GRY",
+    "productIds": [
+      "ws9608_gry_06x10ac"
+    ],
+    "key": "WS9608|GRY",
+    "page": 83,
+    "outerX": 87.94488,
+    "outerY": 75.67559,
+    "rowY": 231.5,
+    "delta": 4.5,
+    "image": {
+      "x": 585,
+      "y": 192.8,
+      "w": 86.4,
+      "h": 86.4,
+      "form": "FormXob.22804837b4bd7cd3687e4c6e898f82a8"
+    },
+    "matchCount": 4
+  }
+]
