@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Brand } from '@/constants/theme';
 import { useCatalog } from '@/components/catalog-provider';
 import { CatalogProductImage, ProductGridSkeleton } from '@/components/catalog-skeleton';
+import { ROUTE_LOADING_DURATION_MS, RouteLoadingScreen } from '@/components/route-loading-screen';
 import { LocalizedText as Text } from '@/components/localized-text';
 import { isProductVisible, productImageSource, productIsSoldOut, productMatchesCategory, productStockSummary, type Product } from '@/lib/catalog';
 import { recordUserInteraction } from '@/lib/user-activity';
@@ -25,6 +26,7 @@ export default function CategoryScreen() {
   const insets = useSafeAreaInsets();
   const { category: categoryParam } = useLocalSearchParams<{ category: string }>();
   const category = typeof categoryParam === 'string' ? decodeURIComponent(categoryParam) : 'Footwear';
+  const [transitionReadyCategory, setTransitionReadyCategory] = useState('');
   const { products, config, loading, loadingMore, hasMore, error, retry, loadMore, loadCategoryPage } = useCatalog();
   const indexedCategory = (config?.productSearchIndexVersion ?? 0) >= 1;
   const [categoryPage, setCategoryPage] = useState<{ category: string; products: Product[]; loadingMore: boolean; hasMore: boolean; error: string | null }>({ category: '', products: [], loadingMore: false, hasMore: true, error: null });
@@ -79,6 +81,11 @@ export default function CategoryScreen() {
   const listLoadingMore = indexedCategory ? Boolean(currentCategoryPage?.loadingMore) : loadingMore;
   const listHasMore = indexedCategory ? Boolean(currentCategoryPage?.hasMore) : hasMore;
   const listError = indexedCategory ? currentCategoryPage?.error ?? null : error;
+
+  useEffect(() => {
+    const timer = setTimeout(() => setTransitionReadyCategory(category), ROUTE_LOADING_DURATION_MS);
+    return () => clearTimeout(timer);
+  }, [category]);
   const hotSellingProducts = filteredProducts.slice(0, 4);
   const highMarginProducts = useMemo(() => filteredProducts
     .filter((product) => retailMarginPercent(product) > 0)
@@ -89,15 +96,13 @@ export default function CategoryScreen() {
     router.push({ pathname: '/product/[productId]', params: { productId: product.id } });
   };
   const categoryKey = category.toLowerCase();
-  const banner = categoryKey.includes('sneaker')
-    ? categoryBanners.sneakers
-    : ['hawai', 'slipper', 'sandal', 'slide'].some((name) => categoryKey.includes(name))
-      ? categoryBanners.hawai
-      : categoryBanners.default;
+  const banner = categoryKey.includes('sneaker') ? categoryBanners.sneakers : null;
 
   useEffect(() => {
     recordUserInteraction({ action: 'category.open', targetType: 'category', targetId: category, route: '/category/[category]' });
   }, [category]);
+
+  if (transitionReadyCategory !== category) return <RouteLoadingScreen label={`Loading ${category} collection`} />;
 
   return (
     <View style={[styles.screen, { backgroundColor: config?.appearance?.colors?.background || Brand.colors.canvas }]}>
@@ -109,14 +114,14 @@ export default function CategoryScreen() {
         columnWrapperStyle={styles.productRow}
         contentContainerStyle={[styles.listContent, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 112 }]}
         ListHeaderComponent={<View style={styles.header}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Back to Home" onPress={() => router.back()} style={styles.backButton}><ArrowLeft size={19} color="#101B5A" /><Text style={styles.backLabel}>Home</Text></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Back to Home" onPress={() => router.back()} style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}><ArrowLeft size={19} color="#101B5A" /><Text style={styles.backLabel}>Home</Text></Pressable>
           <Text style={styles.eyebrow}>Collection</Text>
           <Text style={styles.title}>{category}</Text>
-          <Image source={banner} contentFit="cover" cachePolicy="memory-disk" style={styles.banner} />
+          {banner ? <Image source={banner} contentFit="cover" cachePolicy="memory-disk" style={styles.banner} /> : null}
           {hotSellingProducts.length > 0 ? <View style={styles.hotSection}>
             <View style={styles.hotHeading}><View><Text style={styles.hotEyebrow}>RETAILER BESTSELLERS</Text><Text style={styles.sectionTitle}>Hot selling</Text><Text style={styles.hotSubtitle}>The pairs retailers are ordering most</Text></View><Text style={styles.hotCount}>TOP {hotSellingProducts.length}</Text></View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hotProducts}>
-              {hotSellingProducts.map((product, index) => <Pressable key={product.id} accessibilityRole="button" accessibilityLabel={`View hot-selling ${product.name}`} onPress={() => openProduct(product)} style={styles.hotCard}>
+              {hotSellingProducts.map((product, index) => <Pressable key={product.id} accessibilityRole="button" accessibilityLabel={`View hot-selling ${product.name}`} onPress={() => openProduct(product)} style={({ pressed }) => [styles.hotCard, pressed && styles.pressed]}>
                 <View style={styles.hotImageWrap}>{productImageSource(product.images[0] || product.image) ? <CatalogProductImage source={productImageSource(product.images[0] || product.image)!} style={styles.hotImage} /> : <View style={styles.imageFallback}><Text style={styles.fallbackLetter}>{product.brand?.slice(0, 1) || 'F'}</Text></View>}<View style={styles.hotBadge}><Text style={styles.hotRank}>0{index + 1}</Text><Text style={styles.hotBadgeText}>{index === 0 ? 'MOST ORDERED' : 'TOP SELLER'}</Text></View></View>
                 <Text style={styles.brand}>{product.brand || product.category}</Text>
                 <Text numberOfLines={2} style={styles.hotProductName}>{product.name}</Text>
@@ -132,7 +137,7 @@ export default function CategoryScreen() {
               {highMarginProducts.map((product) => {
                 const wholesaleRate = product.price || product.netRate || 0;
                 const marginPercent = retailMarginPercent(product);
-                return <Pressable key={product.id} accessibilityRole="button" accessibilityLabel={`View high-margin ${product.name}`} onPress={() => openProduct(product)} style={styles.marginCard}>
+                return <Pressable key={product.id} accessibilityRole="button" accessibilityLabel={`View high-margin ${product.name}`} onPress={() => openProduct(product)} style={({ pressed }) => [styles.marginCard, pressed && styles.pressed]}>
                   <View style={styles.hotImageWrap}>{productImageSource(product.images[0] || product.image) ? <CatalogProductImage source={productImageSource(product.images[0] || product.image)!} style={styles.hotImage} /> : <View style={styles.imageFallback}><Text style={styles.fallbackLetter}>{product.brand?.slice(0, 1) || 'F'}</Text></View>}<View style={styles.marginBadge}><Text style={styles.marginBadgeText}>EARN UP TO {Math.round(marginPercent)}% MARGIN</Text></View></View>
                   <Text style={styles.brand}>{product.brand || product.category}</Text>
                   <Text numberOfLines={2} style={styles.hotProductName}>{product.name}</Text>
@@ -155,7 +160,7 @@ export default function CategoryScreen() {
         }}
         onEndReachedThreshold={1.2}
         showsVerticalScrollIndicator={false}
-        renderItem={({ item }) => <Pressable accessibilityRole="button" accessibilityLabel={`View ${item.name}`} onPress={() => openProduct(item)} style={styles.productCard}>
+        renderItem={({ item }) => <Pressable accessibilityRole="button" accessibilityLabel={`View ${item.name}`} onPress={() => openProduct(item)} style={({ pressed }) => [styles.productCard, pressed && styles.pressed]}>
           <View style={styles.productImageWrap}>{productImageSource(item.images[0] || item.image) ? <CatalogProductImage source={productImageSource(item.images[0] || item.image)!} style={styles.productImage} /> : <View style={styles.imageFallback}><Text style={styles.fallbackLetter}>{item.brand?.slice(0, 1) || 'F'}</Text></View>}{productIsSoldOut(item) ? <View style={styles.soldOut}><Text style={styles.soldOutText}>SOLD OUT</Text></View> : item.inventoryTracked ? <View style={styles.stockPill}><Text style={styles.stockText}>{productStockSummary(item)}</Text></View> : null}</View>
           <Text style={styles.brand}>{item.brand || item.category}</Text>
           <Text numberOfLines={2} style={styles.productName}>{item.name}</Text>
@@ -176,12 +181,13 @@ function retailMarginPercent(product: Product) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Brand.colors.canvas },
-  listContent: { alignSelf: 'center', width: '100%', maxWidth: 820, paddingHorizontal: 20, gap: 17 },
+  pressed: { opacity: 0.72 },
+  listContent: { alignSelf: 'center', width: '100%', maxWidth: 820, paddingHorizontal: 18, gap: 15 },
   header: { gap: 12, marginBottom: 4 },
   backButton: { alignSelf: 'flex-start', minHeight: 42, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 5, paddingRight: 12 },
   backLabel: { color: Brand.colors.ink, fontSize: 13, fontWeight: '600' },
   eyebrow: { color: Brand.colors.secondary, fontSize: 12, fontWeight: '600', letterSpacing: 0 },
-  title: { color: Brand.colors.ink, fontSize: 35, lineHeight: 41, fontWeight: '700', letterSpacing: -1 },
+  title: { color: Brand.colors.ink, fontSize: 30, lineHeight: 36, fontWeight: '700', letterSpacing: -0.7 },
   banner: { width: '100%', height: 236, borderRadius: 28, backgroundColor: '#FFFFFF' },
   hotSection: { gap: 13, marginTop: 8 },
   hotHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
@@ -189,8 +195,8 @@ const styles = StyleSheet.create({
   hotSubtitle: { marginTop: 3, color: '#69738A', fontSize: 10, fontWeight: '500' },
   hotCount: { color: '#69738A', fontSize: 9, fontWeight: '800', letterSpacing: 0.8 },
   hotProducts: { gap: 13, paddingRight: 20 },
-  hotCard: { width: 176, padding: 12, borderRadius: 24, backgroundColor: '#FFFFFF' },
-  hotImageWrap: { height: 132, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderRadius: 18, backgroundColor: '#FFFFFF' },
+  hotCard: { width: 176, padding: 10, borderRadius: 16, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E7EDF7' },
+  hotImageWrap: { height: 132, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: '#F7FAFF' },
   hotImage: { width: '100%', height: '100%' },
   hotBadge: { position: 'absolute', top: 9, left: 9, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.96)' },
   hotRank: { color: '#101B5A', fontSize: 9, fontWeight: '900' },
@@ -199,7 +205,7 @@ const styles = StyleSheet.create({
   orderSignal: { marginTop: 4, color: '#69738A', fontSize: 9, fontWeight: '700' },
   marginSection: { gap: 10, marginTop: 14 },
   marginCount: { color: '#347656', fontSize: 9, fontWeight: '900', letterSpacing: 0.8 },
-  marginCard: { width: 188, padding: 12, borderRadius: 24, backgroundColor: '#FFFFFF' },
+  marginCard: { width: 188, padding: 10, borderRadius: 16, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E7EDF7' },
   marginBadge: { position: 'absolute', right: 8, bottom: 8, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 999, backgroundColor: '#FFFFFF' },
   marginBadgeText: { color: '#347656', fontSize: 8, fontWeight: '900', letterSpacing: 0.3 },
   marginPriceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 7, marginTop: 7 },
@@ -210,8 +216,8 @@ const styles = StyleSheet.create({
   sectionTitle: { color: Brand.colors.ink, fontSize: 20, fontWeight: '700', letterSpacing: -0.35 },
   productCount: { color: '#69738A', fontSize: 11, fontWeight: '600' },
   productRow: { gap: 14 },
-  productCard: { width: '48.5%', minHeight: 270, padding: 12, overflow: 'hidden', borderRadius: 24, backgroundColor: '#FFFFFF' },
-  productImageWrap: { height: 166, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderRadius: 18, backgroundColor: '#FFFFFF' },
+  productCard: { width: '48.5%', minHeight: 270, padding: 10, overflow: 'hidden', borderRadius: 16, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E7EDF7' },
+  productImageWrap: { height: 166, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: '#F7FAFF' },
   soldOut: { position: 'absolute', left: 8, top: 8, paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8, backgroundColor: '#A32A35' },
   soldOutText: { color: '#FFFFFF', fontSize: 8, fontWeight: '800', letterSpacing: 0.5 },
   stockPill: { position: 'absolute', left: 8, top: 8, paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8, backgroundColor: '#E8F7EF' },

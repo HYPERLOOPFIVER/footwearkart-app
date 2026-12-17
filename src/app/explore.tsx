@@ -17,10 +17,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Brand } from '@/constants/theme';
 import { useCatalog } from '@/components/catalog-provider';
 import { CatalogProductImage, ProductGridSkeleton } from '@/components/catalog-skeleton';
+import { ProductMediaGallery } from '@/components/product-media-gallery';
 import { LocalizedText as Text } from '@/components/localized-text';
 import { useCart } from '@/components/cart-provider';
 import { useSavedProducts } from '@/components/saved-products-context';
-import { isProductVisible, pairsPerProductSet, productImageSource, productIsSoldOut, productMatchesCategory, productStock, productStockSummary, sizeSetIsAvailable, sizeSetStock, type Product, type ProductSizeSet } from '@/lib/catalog';
+import { isProductVisible, pairsPerProductSet, productAudience, productImageSource, productIsSoldOut, productMatchesCategory, productStock, productStockSummary, sizeSetIsAvailable, sizeSetStock, type Product, type ProductAudience, type ProductSizeSet } from '@/lib/catalog';
 import { catalogSearchScore } from '@/lib/catalog-search';
 import { recordUserInteraction } from '@/lib/user-activity';
 
@@ -38,7 +39,9 @@ export default function ExploreScreen() {
   const setSearch = (value: string) => setSearchDraft({ routeSearch, value });
   const [category, setCategory] = useState(initialCategory);
   const [brand, setBrand] = useState('All');
+  const [audience, setAudience] = useState<'All' | Exclude<ProductAudience, 'unisex'>>('All');
   const [sort, setSort] = useState<SortMode>('popular');
+  const [filterSheet, setFilterSheet] = useState<'brand' | 'sort' | null>(null);
   const savedOnly = params.saved === 'true';
   const deferredSearch = useDeferredValue(search);
   const searchIsPending = deferredSearch !== search;
@@ -121,8 +124,9 @@ export default function ExploreScreen() {
         const visibilityMatch = isProductVisible(product);
         const categoryMatch = productMatchesCategory(product, category);
         const brandMatch = brand === 'All' || product.brand.toLowerCase() === brand.toLowerCase();
+        const audienceMatch = audience === 'All' || productAudience(product) === audience || productAudience(product) === 'unisex';
         const searchMatch = !term || relevance > 0;
-        return visibilityMatch && categoryMatch && brandMatch && searchMatch;
+        return visibilityMatch && categoryMatch && brandMatch && audienceMatch && searchMatch;
       })
       .sort((left, right) => {
         if (term && sort === 'popular' && left.relevance !== right.relevance) return right.relevance - left.relevance;
@@ -131,7 +135,7 @@ export default function ExploreScreen() {
         return Number(right.product.fastMoving) - Number(left.product.fastMoving) || right.product.unitsSold - left.product.unitsSold || (left.product.demandRank ?? Number.MAX_SAFE_INTEGER) - (right.product.demandRank ?? Number.MAX_SAFE_INTEGER);
       })
       .map(({ product }) => product);
-  }, [brand, category, deferredSearch, savedOnly, savedProducts, searchableProducts, searchIsPending, sort]);
+  }, [audience, brand, category, deferredSearch, savedOnly, savedProducts, searchableProducts, searchIsPending, sort]);
 
   const toggleProductSaved = (product: Product) => {
     setSaveError('');
@@ -142,18 +146,17 @@ export default function ExploreScreen() {
     void toggleSaved(product.id).catch(() => setSaveError('Could not update your saved styles. Check your connection and try again.'));
   };
 
-  const banner = config?.banners[0];
   const header = (
     <View style={styles.listHeader}>
       <View style={styles.heading}>
         <View>
-          <Text style={styles.eyebrow}>{search.trim() ? 'FOOTWEAR SEARCH' : 'Wholesale catalogue'}</Text>
+          <Text style={styles.eyebrow}>{search.trim() ? 'FOOTWEAR SEARCH' : 'WHOLESALE CATALOG'}</Text>
           <Text style={styles.title}>{search.trim() ? 'Search results' : category === 'All' ? 'Discover' : category}</Text>
-          <Text numberOfLines={2} style={styles.subheading}>{search.trim() ? `Showing matches for “${search.trim()}”` : category === 'All' ? (products.length ? `${products.length.toLocaleString('en-IN')} styles loaded${hasMore ? ' · scroll for more' : ' in the live catalog'}` : 'Footwear sourced for your store') : 'A focused collection for your store'}</Text>
+          <Text numberOfLines={2} style={styles.subheading}>{search.trim() ? `Showing matches for “${search.trim()}”` : category === 'All' ? 'Find the right styles for your store.' : 'A focused collection for your store.'}</Text>
         </View>
-        <View style={styles.liveMark}>
-          <View style={styles.liveDot} />
-          <Text style={styles.liveText}>LIVE</Text>
+        <View style={styles.countMark}>
+          <Text style={styles.countMarkValue}>{visibleProducts.length.toLocaleString('en-IN')}</Text>
+          <Text style={styles.countMarkLabel}>styles</Text>
         </View>
       </View>
 
@@ -164,7 +167,7 @@ export default function ExploreScreen() {
           autoCapitalize="none"
           clearButtonMode="while-editing"
           onChangeText={setSearch}
-          placeholder="Search styles, brands, article no."
+          placeholder="Search styles, brands or article no."
           placeholderTextColor="#69738A"
           returnKeyType="search"
           style={styles.searchInput}
@@ -172,19 +175,15 @@ export default function ExploreScreen() {
         />
       </View>
 
+      {!savedOnly ? <View style={styles.filterSection}>
+        <Text style={styles.filterLabel}>Shop for</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRail}>
+          {(['All', 'kids', 'men', 'women'] as const).map((item) => <FilterChip key={item} label={item === 'All' ? 'Everyone' : item === 'kids' ? 'Kids' : item === 'men' ? 'Men' : 'Women'} selected={audience === item} onPress={() => setAudience(item)} />)}
+        </ScrollView>
+      </View> : null}
+
       {!search.trim() && category !== 'All' ? (
         <View style={styles.categoryHero}><Image source={categoryHeroImage(category)} contentFit="cover" cachePolicy="memory-disk" style={StyleSheet.absoluteFill} /></View>
-      ) : !search.trim() && banner ? (
-        <View style={styles.banner}>
-          {productImageSource(banner.image) && (
-            <Image source={productImageSource(banner.image)} contentFit="cover" cachePolicy="memory-disk" transition={120} style={StyleSheet.absoluteFill} />
-          )}
-          <View style={styles.bannerShade} />
-          <View style={styles.bannerCopy}>
-            <Text style={styles.bannerTitle}>{banner.title}</Text>
-            {banner.subtitle ? <Text style={styles.bannerSubtitle}>{banner.subtitle}</Text> : null}
-          </View>
-        </View>
       ) : null}
 
       {!search.trim() && categories.length && category === 'All' ? (
@@ -198,30 +197,26 @@ export default function ExploreScreen() {
         </View>
       ) : null}
 
-      {!search.trim() && brands.length ? (
-        <View style={styles.filterSection}>
-          <Text style={styles.filterLabel}>Brands</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRail}>
-            {['All', ...brands].map((item) => (
-              <FilterChip key={item} label={item} selected={brand === item} onPress={() => { recordUserInteraction({ action: 'brand.filter', targetType: 'brand', targetId: item, route: '/explore' }); setBrand(item); }} />
-            ))}
-          </ScrollView>
-        </View>
-      ) : null}
-
       <View style={styles.resultsRow}>
-        <Text style={styles.resultsTitle}>{search.trim() ? `Search results · ${visibleProducts.length}` : savedOnly ? `Saved styles · ${savedProductIds.length}` : category === 'All' ? 'All footwear' : category}</Text>
+        <View>
+          <Text style={styles.resultsTitle}>{search.trim() ? 'Search results' : savedOnly ? 'Saved styles' : category === 'All' ? 'All footwear' : category}</Text>
+          <Text style={styles.resultsCount}>{visibleProducts.length.toLocaleString('en-IN')} styles</Text>
+        </View>
       </View>
       <View style={styles.filterActionRow}>
         <Pressable accessibilityRole="button" accessibilityState={{ selected: savedOnly }} onPress={() => savedOnly ? router.replace('/explore') : router.navigate({ pathname: '/explore', params: { saved: 'true' } })} style={[styles.savedFilter, savedOnly && styles.savedFilterSelected]}>
           <SymbolView name={{ ios: savedOnly ? 'heart.fill' : 'heart', android: savedOnly ? 'favorite' : 'favorite_border', web: savedOnly ? 'favorite' : 'favorite_border' }} tintColor={savedOnly ? '#FFFFFF' : '#063DBA'} size={14} />
-          <Text style={[styles.savedFilterText, savedOnly && styles.savedFilterTextSelected]}>{savedOnly ? 'All styles' : `Saved ${savedProductIds.length}`}</Text>
+          <Text style={[styles.savedFilterText, savedOnly && styles.savedFilterTextSelected]}>{savedOnly ? 'Saved' : `Saved (${savedProductIds.length})`}</Text>
         </Pressable>
-        <View style={styles.sortRail}>
-          <SortButton label="Popular" selected={sort === 'popular'} onPress={() => setSort('popular')} />
-          <SortButton label="Price ↑" selected={sort === 'price-low'} onPress={() => setSort('price-low')} />
-          <SortButton label="Price ↓" selected={sort === 'price-high'} onPress={() => setSort('price-high')} />
-        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Filter by brand, currently ${brand}`} onPress={() => setFilterSheet('brand')} style={styles.controlButton}>
+          <SymbolView name={{ ios: 'line.3.horizontal.decrease', android: 'filter_list', web: 'filter_list' }} tintColor={Brand.colors.ink} size={15} />
+          <Text numberOfLines={1} style={styles.controlButtonText}>{brand === 'All' ? 'Brand' : brand}</Text>
+          <SymbolView name={{ ios: 'chevron.down', android: 'expand_more', web: 'expand_more' }} tintColor={Brand.colors.secondary} size={13} />
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Sort products, currently ${sort}`} onPress={() => setFilterSheet('sort')} style={styles.controlButton}>
+          <SymbolView name={{ ios: 'arrow.up.arrow.down', android: 'sort', web: 'sort' }} tintColor={Brand.colors.ink} size={15} />
+          <Text style={styles.controlButtonText}>{sort === 'popular' ? 'Popular' : sort === 'price-low' ? 'Price ↑' : 'Price ↓'}</Text>
+        </Pressable>
       </View>
 
       {saveError ? <Text style={styles.inlineError}>{saveError}</Text> : null}
@@ -303,6 +298,29 @@ export default function ExploreScreen() {
         setManualSelectedProduct(null);
         if (params.productId) router.replace('/explore');
       }} />
+      <Modal visible={filterSheet !== null} transparent animationType="slide" onRequestClose={() => setFilterSheet(null)}>
+        <View style={styles.filterScrim}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close filters" onPress={() => setFilterSheet(null)} style={StyleSheet.absoluteFill} />
+          <View style={[styles.filterSheet, { paddingBottom: Math.max(insets.bottom, 18) }]}>
+            <View style={styles.filterSheetHandle} />
+            <View style={styles.filterSheetHeader}>
+              <View><Text style={styles.filterSheetEyebrow}>REFINE YOUR VIEW</Text><Text style={styles.filterSheetTitle}>{filterSheet === 'brand' ? 'Choose a brand' : 'Sort footwear'}</Text></View>
+              <Pressable accessibilityRole="button" accessibilityLabel="Close filters" onPress={() => setFilterSheet(null)} style={styles.filterSheetClose}><SymbolView name={{ ios: 'xmark', android: 'close', web: 'close' }} tintColor={Brand.colors.ink} size={16} /></Pressable>
+            </View>
+            {filterSheet === 'brand' ? <ScrollView style={styles.filterOptions} showsVerticalScrollIndicator={false}>
+              {['All', ...brands].map((item) => <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: brand === item }} onPress={() => { setBrand(item); recordUserInteraction({ action: 'brand.filter', targetType: 'brand', targetId: item, route: '/explore' }); setFilterSheet(null); }} style={styles.filterOption}>
+                <Text style={[styles.filterOptionText, brand === item && styles.filterOptionTextSelected]}>{item === 'All' ? 'All brands' : item}</Text>
+                {brand === item ? <SymbolView name={{ ios: 'checkmark', android: 'check', web: 'check' }} tintColor={Brand.colors.primary} size={18} /> : null}
+              </Pressable>)}
+            </ScrollView> : <View style={styles.sortOptions}>
+              {([{ value: 'popular', title: 'Popular', hint: 'Fast-moving styles first' }, { value: 'price-low', title: 'Price: low to high', hint: 'Lowest wholesale rate first' }, { value: 'price-high', title: 'Price: high to low', hint: 'Highest wholesale rate first' }] as const).map((option) => <Pressable key={option.value} accessibilityRole="button" accessibilityState={{ selected: sort === option.value }} onPress={() => { setSort(option.value); setFilterSheet(null); }} style={styles.filterOption}>
+                <View><Text style={[styles.filterOptionText, sort === option.value && styles.filterOptionTextSelected]}>{option.title}</Text><Text style={styles.filterOptionHint}>{option.hint}</Text></View>
+                {sort === option.value ? <SymbolView name={{ ios: 'checkmark', android: 'check', web: 'check' }} tintColor={Brand.colors.primary} size={18} /> : null}
+              </Pressable>)}
+            </View>}
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -315,10 +333,6 @@ function FilterChip({ label, selected, onPress }: { label: string; selected: boo
   );
 }
 
-function SortButton({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
-  return <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={onPress} style={[styles.sortButton, selected && styles.sortButtonSelected]}><Text style={[styles.sortText, selected && styles.sortTextSelected]}>{label}</Text></Pressable>;
-}
-
 function ProductCard({ product, isSaved, onPress, onToggleSaved }: { product: Product; isSaved: boolean; onPress: () => void; onToggleSaved: () => void }) {
   const imageSource = productImageSource(product.image);
   return (
@@ -326,7 +340,8 @@ function ProductCard({ product, isSaved, onPress, onToggleSaved }: { product: Pr
       <Pressable accessibilityRole="button" accessibilityLabel={`${product.brand} ${product.name}, wholesale ${formatPrice(product.price)} per pair`} onPress={onPress} style={({ pressed }) => [pressed && styles.productPressed]}>
         <View style={styles.productImageWrap}>
           {imageSource ? <CatalogProductImage source={imageSource} style={styles.productImage} /> : <View style={styles.imageFallback}><SymbolView name={{ ios: 'shoe', android: 'checkroom', web: 'checkroom' }} tintColor="#69738A" size={34} /></View>}
-          {product.fastMoving ? <View style={styles.productBadge}><Text style={styles.productBadgeText}>FAST MOVING</Text></View> : null}
+          {productAudience(product) && productAudience(product) !== 'unisex' ? <View style={styles.audienceBadge}><Text style={styles.audienceBadgeText}>{productAudience(product) === 'kids' ? 'KIDS FOOTWEAR' : productAudience(product) === 'women' ? 'WOMEN’S FOOTWEAR' : 'MEN’S FOOTWEAR'}</Text></View> : null}
+          {product.fastMoving ? <View style={[styles.productBadge, productAudience(product) && productAudience(product) !== 'unisex' && styles.demandBadgeBelowAudience]}><Text style={styles.productBadgeText}>FAST MOVING</Text></View> : null}
           {productIsSoldOut(product) ? <View style={[styles.productBadge, styles.soldOutBadge]}><Text style={styles.soldOutBadgeText}>SOLD OUT</Text></View> : product.inventoryTracked ? <View style={[styles.productBadge, styles.stockBadge]}><Text style={styles.stockBadgeText}>{productStockSummary(product)} available</Text></View> : null}
         </View>
         <View style={styles.productInfo}>
@@ -337,7 +352,7 @@ function ProductCard({ product, isSaved, onPress, onToggleSaved }: { product: Pr
             <Text style={styles.productPrice}>{formatPrice(product.price || product.netRate || 0)}</Text>
             {product.mrp ? <Text style={styles.productMrp}>{formatPrice(product.mrp)}</Text> : null}
           </View>
-          <Text style={styles.productUnit}>1 set = 6 pairs</Text>
+          <Text style={styles.productUnit}>MOQ {product.moq || 6} pairs · {pairsPerProductSet(product)} pairs / set</Text>
         </View>
       </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel={isSaved ? 'Remove from saved styles' : 'Save style'} accessibilityState={{ selected: isSaved }} onPress={onToggleSaved} style={styles.saveButton}>
@@ -366,7 +381,6 @@ function ProductDetail({ product, isSaved, onClose, onToggleSaved, onOpenProduct
   const unitPrice = selectedSet?.price ?? product?.price ?? product?.netRate ?? 0;
   const availableSets = product?.inventoryTracked ? (selectedSet ? sizeSetStock(selectedSet) : productStock(product)) : Number.POSITIVE_INFINITY;
   const selectedSetAvailable = Boolean(product && sizeSetIsAvailable(product, selectedSet) && chosenSets <= availableSets);
-  const imageSource = product ? productImageSource(product.images[0] || product.image) : null;
   const related = useMemo(() => product ? products.filter((candidate) => candidate.id !== product.id)
     .map((candidate) => ({ candidate, score: (candidate.category === product.category ? 4 : 0) + (candidate.brand === product.brand ? 3 : 0) + (candidate.type && candidate.type === product.type ? 2 : 0) + (candidate.fastMoving ? 1 : 0) }))
     .sort((a, b) => b.score - a.score).slice(0, 8).map(({ candidate }) => candidate) : [], [product, products]);
@@ -388,9 +402,7 @@ function ProductDetail({ product, isSaved, onClose, onToggleSaved, onOpenProduct
               </Pressable>
             </View>
             <ScrollView showsVerticalScrollIndicator={false}>
-              <View style={styles.detailImageWrap}>
-                {imageSource ? <CatalogProductImage source={imageSource} style={styles.detailImage} /> : <View style={styles.detailImageFallback}><SymbolView name={{ ios: 'shoe', android: 'checkroom', web: 'checkroom' }} tintColor="#7D7A73" size={42} /></View>}
-              </View>
+              <View style={styles.detailImageWrap}><ProductMediaGallery product={product} height={250} /></View>
               <Text style={styles.detailBrand}>{product.brand} · {product.category}</Text>
               <Text style={styles.detailName}>{product.name}</Text>
               {product.articleNumber ? <Text style={styles.articleNumber}>ARTICLE {product.articleNumber}</Text> : null}
@@ -451,65 +463,74 @@ function categoryHeroImage(category: string) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Brand.colors.canvas },
-  listContent: { alignSelf: 'center', width: '100%', maxWidth: 820, paddingHorizontal: 20, gap: 16 },
-  listHeader: { gap: 19, marginBottom: 5 },
-  heading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  eyebrow: { color: Brand.colors.secondary, fontSize: 12, fontWeight: '600', letterSpacing: 0 },
-  title: { marginTop: 3, color: Brand.colors.ink, fontSize: 35, lineHeight: 41, fontWeight: '700', letterSpacing: -1.1 },
-  subheading: { marginTop: 4, color: Brand.colors.secondary, fontSize: 14, lineHeight: 20 },
-  liveMark: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 999, backgroundColor: '#FFFFFF' },
-  liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: Brand.colors.success },
-  liveText: { color: Brand.colors.ink, fontSize: 10, fontWeight: '600', letterSpacing: 0 },
-  searchBox: { height: 54, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 17, borderRadius: 18, backgroundColor: '#FFFFFF' },
-  searchInput: { flex: 1, paddingVertical: 0, color: Brand.colors.ink, fontSize: 14 },
-  banner: { height: 150, overflow: 'hidden', justifyContent: 'flex-end', borderRadius: 26, backgroundColor: Brand.colors.tint },
-  categoryHero: { height: 220, overflow: 'hidden', borderRadius: 26, backgroundColor: Brand.colors.tint },
-  bannerShade: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(15, 16, 15, 0.27)' },
-  bannerCopy: { paddingHorizontal: 18, paddingBottom: 18 },
-  bannerTitle: { color: '#FFFFFF', fontSize: 19, fontWeight: '800', letterSpacing: 0.2 },
-  bannerSubtitle: { marginTop: 4, color: '#FFFFFF', fontSize: 12, fontWeight: '500' },
-  filterSection: { gap: 10 },
-  filterLabel: { color: Brand.colors.secondary, fontSize: 12, fontWeight: '700', letterSpacing: 0 },
+  listContent: { alignSelf: 'center', width: '100%', maxWidth: 820, paddingHorizontal: 18, gap: 13 },
+  listHeader: { gap: 16, marginBottom: 5 },
+  heading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: 12 },
+  eyebrow: { color: Brand.colors.primary, fontSize: 9, fontWeight: '800', letterSpacing: 1.25 },
+  title: { marginTop: 4, color: Brand.colors.ink, fontSize: 31, lineHeight: 37, fontWeight: '800', letterSpacing: -0.9 },
+  subheading: { marginTop: 3, color: Brand.colors.secondary, fontSize: 12, lineHeight: 17 },
+  countMark: { minWidth: 56, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 9, paddingVertical: 7, borderRadius: 14, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: Brand.colors.line },
+  countMarkValue: { color: Brand.colors.ink, fontSize: 13, lineHeight: 16, fontWeight: '800' },
+  countMarkLabel: { color: Brand.colors.secondary, fontSize: 9, fontWeight: '600' },
+  searchBox: { height: 50, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 15, borderRadius: 15, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: Brand.colors.line },
+  searchInput: { flex: 1, paddingVertical: 0, color: Brand.colors.ink, fontSize: 13 },
+  categoryHero: { height: 150, overflow: 'hidden', borderRadius: 20, backgroundColor: Brand.colors.tint },
+  filterSection: { gap: 8 },
+  filterLabel: { color: Brand.colors.ink, fontSize: 12, fontWeight: '700' },
   chipRail: { gap: 7, paddingRight: 18 },
-  filterChip: { minHeight: 38, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 999, backgroundColor: '#FFFFFF' },
+  filterChip: { minHeight: 34, justifyContent: 'center', paddingHorizontal: 13, borderRadius: 999, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: Brand.colors.line },
   filterChipSelected: { backgroundColor: Brand.colors.primary },
   filterChipText: { color: Brand.colors.ink, fontSize: 12, fontWeight: '600' },
   filterChipTextSelected: { color: '#FFFFFF' },
-  resultsRow: { gap: 10, paddingTop: 2 },
-  resultsTitle: { color: Brand.colors.ink, fontSize: 21, fontWeight: '700', letterSpacing: -0.3 },
-  filterActionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  savedFilter: { minHeight: 38, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 14, borderRadius: 999, backgroundColor: '#FFFFFF' },
+  resultsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 2 },
+  resultsTitle: { color: Brand.colors.ink, fontSize: 18, fontWeight: '800', letterSpacing: -0.3 },
+  resultsCount: { marginTop: 2, color: Brand.colors.secondary, fontSize: 10, fontWeight: '500' },
+  filterActionRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  savedFilter: { minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, borderRadius: 12, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: Brand.colors.line },
   savedFilterSelected: { backgroundColor: Brand.colors.primary },
-  savedFilterText: { color: Brand.colors.ink, fontSize: 11, fontWeight: '600' },
+  savedFilterText: { color: Brand.colors.ink, fontSize: 10, fontWeight: '700' },
   savedFilterTextSelected: { color: '#FFFFFF' },
-  sortRail: { flexDirection: 'row', gap: 7 },
-  sortButton: { paddingHorizontal: 13, paddingVertical: 9, borderRadius: 999, backgroundColor: '#FFFFFF' },
-  sortButtonSelected: { backgroundColor: Brand.colors.tint },
-  sortText: { color: Brand.colors.secondary, fontSize: 11, fontWeight: '600' },
-  sortTextSelected: { color: Brand.colors.primary },
+  controlButton: { minHeight: 36, flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 8, borderRadius: 12, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: Brand.colors.line },
+  controlButtonText: { flexShrink: 1, color: Brand.colors.ink, fontSize: 10, fontWeight: '700' },
   inlineError: { paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12, backgroundColor: '#F5EEE5' },
   inlineErrorText: { color: '#694F2E', fontSize: 11 },
+  filterScrim: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(13,22,43,0.34)' },
+  filterSheet: { maxHeight: '78%', paddingHorizontal: 22, paddingTop: 10, borderTopLeftRadius: 26, borderTopRightRadius: 26, backgroundColor: '#FFFFFF' },
+  filterSheetHandle: { width: 38, height: 4, alignSelf: 'center', marginBottom: 16, borderRadius: 4, backgroundColor: '#D7DCE6' },
+  filterSheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: Brand.colors.line },
+  filterSheetEyebrow: { color: Brand.colors.secondary, fontSize: 9, fontWeight: '800', letterSpacing: 1.1 },
+  filterSheetTitle: { marginTop: 4, color: Brand.colors.ink, fontSize: 21, fontWeight: '800', letterSpacing: -0.4 },
+  filterSheetClose: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18, backgroundColor: Brand.colors.canvas },
+  filterOptions: { maxHeight: '68%', marginTop: 8 },
+  sortOptions: { gap: 2, paddingTop: 8 },
+  filterOption: { minHeight: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 4, borderBottomWidth: 1, borderBottomColor: '#F0F2F6' },
+  filterOptionText: { color: Brand.colors.ink, fontSize: 13, fontWeight: '600' },
+  filterOptionTextSelected: { color: Brand.colors.primary, fontWeight: '800' },
+  filterOptionHint: { marginTop: 3, color: Brand.colors.secondary, fontSize: 10 },
   productRow: { gap: 14, alignItems: 'stretch' },
-  productCard: { position: 'relative', flex: 1, minWidth: 0, overflow: 'hidden', marginBottom: 6, borderRadius: 24, backgroundColor: '#FFFFFF' },
+  productCard: { position: 'relative', flex: 1, minWidth: 0, overflow: 'hidden', marginBottom: 6, borderRadius: 19, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E9EDF4' },
   productPressed: { opacity: 0.8 },
-  saveButton: { position: 'absolute', top: 8, right: 8, width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.96)', elevation: 2 },
-  productImageWrap: { aspectRatio: 0.94, overflow: 'hidden', borderRadius: 22, backgroundColor: '#FFFFFF' },
+  saveButton: { position: 'absolute', top: 9, right: 9, width: 33, height: 33, alignItems: 'center', justifyContent: 'center', borderRadius: 17, backgroundColor: 'rgba(255,255,255,0.97)', elevation: 2 },
+  productImageWrap: { aspectRatio: 0.98, overflow: 'hidden', borderRadius: 18, backgroundColor: '#FFFFFF' },
   productImage: { width: '100%', height: '100%' },
   imageFallback: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  productBadge: { position: 'absolute', top: 12, left: 12, paddingHorizontal: 11, paddingVertical: 7, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.96)' },
-  soldOutBadge: { top: 42, backgroundColor: '#A32A35' },
+  productBadge: { position: 'absolute', top: 9, left: 9, paddingHorizontal: 9, paddingVertical: 6, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.96)' },
+  audienceBadge: { position: 'absolute', top: 9, left: 9, maxWidth: '78%', paddingHorizontal: 9, paddingVertical: 6, borderRadius: 999, backgroundColor: 'rgba(20,29,55,0.82)' },
+  audienceBadgeText: { color: '#FFFFFF', fontSize: 8, fontWeight: '900', letterSpacing: 0.35 },
+  demandBadgeBelowAudience: { top: 36 },
+  soldOutBadge: { top: 38, backgroundColor: '#A32A35' },
   soldOutBadgeText: { color: '#FFFFFF', fontSize: 8, fontWeight: '800' },
   stockBadge: { top: 9, right: 9, left: undefined, backgroundColor: '#E8F7EF' },
   stockBadgeText: { color: '#178454', fontSize: 8, fontWeight: '800' },
   productBadgeText: { color: '#17234E', fontSize: 8, fontWeight: '800', letterSpacing: 0.4 },
-  productInfo: { gap: 6, paddingHorizontal: 15, paddingTop: 13, paddingBottom: 17 },
-  productBrand: { color: Brand.colors.secondary, fontSize: 10, fontWeight: '600', letterSpacing: 0.2 },
-  productName: { minHeight: 38, color: Brand.colors.ink, fontSize: 13, fontWeight: '600', lineHeight: 18 },
-  wholesaleLabel: { color: '#69738A', fontSize: 8, fontWeight: '700', letterSpacing: 0.5 },
+  productInfo: { gap: 5, paddingHorizontal: 12, paddingTop: 11, paddingBottom: 13 },
+  productBrand: { color: Brand.colors.secondary, fontSize: 9, fontWeight: '700', letterSpacing: 0.55, textTransform: 'uppercase' },
+  productName: { minHeight: 36, color: Brand.colors.ink, fontSize: 12, fontWeight: '700', lineHeight: 17 },
+  wholesaleLabel: { marginTop: 1, color: '#69738A', fontSize: 8, fontWeight: '800', letterSpacing: 0.8 },
   priceLine: { flexDirection: 'row', alignItems: 'baseline', gap: 7 },
-  productPrice: { color: Brand.colors.ink, fontSize: 16, fontWeight: '800' },
+  productPrice: { color: Brand.colors.ink, fontSize: 16, fontWeight: '900' },
   productMrp: { color: '#89867E', fontSize: 10, textDecorationLine: 'line-through' },
-  productUnit: { color: '#69738A', fontSize: 9 },
+  productUnit: { color: '#69738A', fontSize: 9, lineHeight: 13 },
   emptyState: { alignItems: 'center', gap: 8, paddingHorizontal: 24, paddingVertical: 44 },
   emptyTitle: { color: '#101B5A', fontSize: 17, fontWeight: '700', textAlign: 'center' },
   emptyBody: { maxWidth: 300, color: '#69738A', fontSize: 12, lineHeight: 18, textAlign: 'center' },

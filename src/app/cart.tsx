@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import {
   ActivityIndicator,
+  BackHandler,
   KeyboardAvoidingView,
   Linking,
   Platform,
@@ -20,6 +21,7 @@ import {
   Clock,
   Copy,
   CreditCard,
+  Gift,
   MapPin,
   PhoneCall,
   ShoppingBag,
@@ -41,6 +43,7 @@ import {
   getDoc,
   onSnapshot,
   serverTimestamp,
+  setDoc,
   updateDoc,
   runTransaction,
 } from 'firebase/firestore';
@@ -54,6 +57,7 @@ import { auth, db, storage } from '@/lib/firebase';
 import { productFromFirestore, productImageSource, quantityDiscountPercent } from '@/lib/catalog';
 import { reserveProductStock } from '@/lib/inventory';
 import { recordUserInteraction } from '@/lib/user-activity';
+import { SCHEME_REWARDS } from '@/lib/winter-scheme';
 import {
   calculateDeliveryEstimate,
   distanceFromStoreCoordinates,
@@ -65,7 +69,8 @@ import {
   useStoreLocation,
 } from '@/lib/delivery';
 
-type RetailerProfile = { name?: string; businessName?: string; location?: string; state?: string; postalCode?: string; address?: string; phone?: string; landmark?: string; latitude?: number | null; longitude?: number | null };
+type SavedDeliveryAddress = { id: string; label?: string; name?: string; phone?: string; address: string; landmark?: string; city?: string; postalCode?: string; state?: string; latitude?: number | null; longitude?: number | null };
+type RetailerProfile = { name?: string; businessName?: string; location?: string; state?: string; postalCode?: string; address?: string; phone?: string; landmark?: string; latitude?: number | null; longitude?: number | null; addresses?: SavedDeliveryAddress[] };
 type PaymentMode = 'cod' | 'upi';
 type CheckoutOrder = {
   id: string;
@@ -93,14 +98,17 @@ export default function CartScreen() {
   const { config } = useCatalog();
   const { lines, pairCount, subtotal, ready: cartReady, synced: cartSynced, syncError: cartSyncError, setQuantity, remove, clear } = useCart();
 
-  // Multi-step state: 0 = Cart Items & Coupon, 1 = Delivery & Payment Method, 2 = UPI Pay & UTR Verification, 3 = Confirmation
-  const [step, setStep] = useState<0 | 1 | 2 | 3>(0);
+  // Checkout: cart → delivery → payment method → UPI payment → confirmation.
+  const [step, setStep] = useState<0 | 1 | 2 | 3 | 4>(0);
 
   // User auth & profile
   const [user, setUser] = useState<User | null>(auth?.currentUser ?? null);
   const previousAuthUserId = useRef<string | null>(auth?.currentUser?.uid ?? null);
+  const hydratedProfileUserId = useRef<string | null>(null);
   const { storeLocation, updateLocation } = useStoreLocation(user?.uid);
   const [profile, setProfile] = useState<RetailerProfile | null>(null);
+  const [selectedAddressId, setSelectedAddressId] = useState('');
+  const [addingAddress, setAddingAddress] = useState(false);
 
   // Delivery details
   const [deliveryName, setDeliveryName] = useState('');
@@ -115,6 +123,7 @@ export default function CartScreen() {
   const [paymentMode, setPaymentMode] = useState<PaymentMode>('cod');
   const [utrNumber, setUtrNumber] = useState('');
   const [copiedUpi, setCopiedUpi] = useState(false);
+  const [upiPaymentInitiated, setUpiPaymentInitiated] = useState(false);
 
   // Coupon state
   const [couponInput, setCouponInput] = useState('');
@@ -136,14 +145,19 @@ export default function CartScreen() {
       const nextUserId = retailer?.uid ?? null;
       if (previousAuthUserId.current !== nextUserId) {
         previousAuthUserId.current = nextUserId;
+        hydratedProfileUserId.current = null;
         setProfile(null);
         setDeliveryName('');
         setDeliveryPhone('');
         setDeliveryAddress('');
         setDeliveryLandmark('');
         setDeliveryCity('');
+        setSelectedAddressId('');
+        setAddingAddress(false);
         setCoordinates(null);
         setAppliedCoupon(null);
+        setUpiPaymentInitiated(false);
+        setUtrNumber('');
         setStep(0);
         setPlacedOrder(null);
       }
@@ -154,6 +168,17 @@ export default function CartScreen() {
     });
   }, []);
 
+  useEffect(() => {
+    if (step === 0 || step === 4 || Platform.OS !== 'android') return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      setError('');
+      setNotice('');
+      setStep((current) => current > 0 && current < 4 ? (current - 1) as 0 | 1 | 2 | 3 : current);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [step]);
+
   // Profile listener
   useEffect(() => {
     if (!user || !db) return;
@@ -161,17 +186,31 @@ export default function CartScreen() {
       if (snapshot.exists()) {
         const nextProfile = snapshot.data() as RetailerProfile;
         setProfile(nextProfile);
-        setDeliveryName((cur) => cur || nextProfile.name || nextProfile.businessName || '');
-        setDeliveryPhone((cur) => cur || nextProfile.phone?.replace('+91', '') || user.phoneNumber?.replace('+91', '') || '');
-        setDeliveryAddress((cur) => cur || nextProfile.address || '');
-        setDeliveryCity([nextProfile.location, nextProfile.state, nextProfile.postalCode].filter(Boolean).join(', ') || nextProfile.location || '');
-        setDeliveryLandmark((cur) => cur || nextProfile.landmark || '');
-        if (typeof nextProfile.latitude === 'number' && typeof nextProfile.longitude === 'number') {
-          setCoordinates({ latitude: nextProfile.latitude, longitude: nextProfile.longitude });
+        if (hydratedProfileUserId.current === user.uid) return;
+        hydratedProfileUserId.current = user.uid;
+        const savedAddresses = addressesForProfile(nextProfile);
+        const preferredAddress = savedAddresses[0];
+        if (preferredAddress) {
+          setSelectedAddressId((current) => current || preferredAddress.id);
+          setDeliveryName((current) => current || preferredAddress.name || nextProfile.name || nextProfile.businessName || '');
+          setDeliveryPhone((current) => current || preferredAddress.phone?.replace('+91', '') || nextProfile.phone?.replace('+91', '') || user.phoneNumber?.replace('+91', '') || '');
+          setDeliveryAddress((current) => current || preferredAddress.address);
+          setDeliveryCity((current) => current || preferredAddress.city || [preferredAddress.postalCode, preferredAddress.state].filter(Boolean).join(', ') || nextProfile.location || '');
+          setDeliveryLandmark((current) => current || preferredAddress.landmark || '');
+          if (typeof preferredAddress.latitude === 'number' && typeof preferredAddress.longitude === 'number') setCoordinates({ latitude: preferredAddress.latitude, longitude: preferredAddress.longitude });
+        } else {
+          setDeliveryName((current) => current || nextProfile.name || nextProfile.businessName || '');
+          setDeliveryPhone((current) => current || nextProfile.phone?.replace('+91', '') || user.phoneNumber?.replace('+91', '') || '');
+          setDeliveryAddress((current) => current || nextProfile.address || '');
+          setDeliveryCity((current) => current || [nextProfile.location, nextProfile.state, nextProfile.postalCode].filter(Boolean).join(', ') || nextProfile.location || '');
+          setDeliveryLandmark((current) => current || nextProfile.landmark || '');
+          if (typeof nextProfile.latitude === 'number' && typeof nextProfile.longitude === 'number') setCoordinates({ latitude: nextProfile.latitude, longitude: nextProfile.longitude });
         }
       }
     });
   }, [user]);
+
+  const savedAddresses = useMemo(() => addressesForProfile(profile), [profile]);
 
   // Delivery distance calculation
   const deliveryOrigin = config?.deliveryOrigin || ORIGIN_CITY;
@@ -191,9 +230,26 @@ export default function CartScreen() {
 
   // Shipping & Totals
   const freeDeliveryThreshold = config?.freeDeliveryThreshold ?? 4_999;
+  const minimumCartValue = Math.max(0, config?.minimumCartValue ?? 0);
+  const cartMinimumRemaining = Math.max(0, minimumCartValue - subtotal);
+  const meetsMinimumCartValue = cartMinimumRemaining === 0;
   const distanceLimitKm = config?.distanceLimitKm ?? 10;
   const deliveryFee = config?.deliveryFee ?? 85;
   const shippingCharge = deliveryDistanceKm > distanceLimitKm && subtotal < freeDeliveryThreshold ? deliveryFee : 0;
+  const volumeSavings = useMemo(() => lines.reduce((sum, line) => {
+    const pairs = line.quantity * line.pairsPerSet;
+    const rate = line.sizeSet?.price ?? line.product.price ?? line.product.netRate ?? 0;
+    return sum + pairs * rate * quantityDiscountPercent(config?.offers ?? [], line.product.id, pairs) / 100;
+  }, 0), [config?.offers, lines]);
+  const cartRewardOffers = (config?.offers ?? []).filter((offer) => offer.kind === 'cart_reward' && (offer.thresholdAmount || 0) > 0).sort((a, b) => (a.thresholdAmount || 0) - (b.thresholdAmount || 0));
+  const latestUnlockedCartReward = cartRewardOffers.filter((offer) => subtotal >= (offer.thresholdAmount || 0)).at(-1);
+  const nextCartReward = cartRewardOffers.find((offer) => (offer.thresholdAmount || 0) > subtotal) || cartRewardOffers[cartRewardOffers.length - 1];
+  const unlockedSchemeReward = SCHEME_REWARDS.filter((reward) => subtotal >= reward.threshold).at(-1);
+  const nextSchemeReward = SCHEME_REWARDS.find((reward) => reward.threshold > subtotal);
+  const currentSchemeThreshold = unlockedSchemeReward?.threshold || 0;
+  const schemeProgress = nextSchemeReward
+    ? Math.max(0, Math.min(1, (subtotal - currentSchemeThreshold) / (nextSchemeReward.threshold - currentSchemeThreshold)))
+    : 1;
 
   // Coupon discount computation
   const activeCoupon = appliedCoupon?.validatedSubtotal === subtotal ? appliedCoupon : null;
@@ -238,8 +294,24 @@ export default function CartScreen() {
     }
   };
 
+  const handleCartBack = () => {
+    if (step > 0 && step < 4) {
+      setStep((current) => (current - 1) as 0 | 1 | 2 | 3);
+      setError('');
+      setNotice('');
+      return;
+    }
+    if (step === 4) {
+      router.navigate('/my-orders');
+      return;
+    }
+    router.back();
+  };
+
   const handleOpenUpiApp = async () => {
     setError('');
+    setNotice('');
+    setUpiPaymentInitiated(true);
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     try {
       // Don't preflight with canOpenURL: Android package visibility can report
@@ -248,6 +320,12 @@ export default function CartScreen() {
     } catch {
       setError(`UPI app couldn't open. Pay ${formatPrice(amountDueNow)} to ${UPI_ID} (${UPI_BANK}) manually, then enter the UTR below.`);
     }
+  };
+
+  const handlePaymentModeChange = (mode: PaymentMode) => {
+    setPaymentMode(mode);
+    setUpiPaymentInitiated(false);
+    setUtrNumber('');
   };
 
   const handleDetectLocation = async () => {
@@ -366,6 +444,10 @@ export default function CartScreen() {
   const handleGoToDeliveryStep = () => {
     setError('');
     if (!lines.length) return;
+    if (!meetsMinimumCartValue) {
+      setError(`Add ${formatPrice(cartMinimumRemaining)} more to meet the minimum order value of ${formatPrice(minimumCartValue)}.`);
+      return;
+    }
     if (!user) {
       setNotice('Sign in to your retailer account before checkout so this order is saved to your account.');
       router.navigate('/profile');
@@ -380,8 +462,24 @@ export default function CartScreen() {
     setStep(1);
   };
 
-  const handleGoToPaymentStep = () => {
+  const handleSelectSavedAddress = (address: SavedDeliveryAddress) => {
+    setSelectedAddressId(address.id);
+    setAddingAddress(false);
+    setDeliveryName(address.name || profile?.name || profile?.businessName || '');
+    setDeliveryPhone((address.phone || profile?.phone || user?.phoneNumber || '').replace('+91', ''));
+    setDeliveryAddress(address.address);
+    setDeliveryLandmark(address.landmark || '');
+    setDeliveryCity(address.city || [address.postalCode, address.state].filter(Boolean).join(', '));
+    setCoordinates(typeof address.latitude === 'number' && typeof address.longitude === 'number' ? { latitude: address.latitude, longitude: address.longitude } : null);
+  };
+
+  const handleGoToPaymentStep = async () => {
     setError('');
+    if (!meetsMinimumCartValue) {
+      setError(`Your order must be at least ${formatPrice(minimumCartValue)} before continuing.`);
+      setStep(0);
+      return;
+    }
     if (!cartSynced) {
       setNotice('Syncing your saved cart. Please wait a moment before continuing to payment.');
       return;
@@ -407,8 +505,47 @@ export default function CartScreen() {
       setError('We could not estimate delivery for this PIN. Use GPS to confirm the delivery location.');
       return;
     }
+    if (!selectedAddressId || addingAddress) {
+      if (user && db) {
+        const postalCode = deliveryCity.match(/[1-9]\d{5}/)?.[0] || profile?.postalCode || storeLocation?.postalCode || '';
+        const addressId = `address-${Date.now()}`;
+        const newAddress: SavedDeliveryAddress = {
+          id: addressId,
+          label: `Address ${savedAddresses.length + 1}`,
+          name: deliveryName.trim(),
+          phone: cleanPh,
+          address: deliveryAddress.trim(),
+          landmark: deliveryLandmark.trim(),
+          city: deliveryCity.trim(),
+          postalCode,
+          state: profile?.state || storeLocation?.state || '',
+          ...(coordinates ? { latitude: coordinates.latitude, longitude: coordinates.longitude } : {}),
+        };
+        const nextAddresses = [...savedAddresses, newAddress];
+        try {
+          await setDoc(doc(db, 'users', user.uid), { addresses: nextAddresses }, { merge: true });
+          setProfile((current) => ({ ...(current || {}), addresses: nextAddresses }));
+          setSelectedAddressId(addressId);
+          setAddingAddress(false);
+          setNotice('Address saved for your next order.');
+        } catch {
+          setNotice('Address could not be saved this time. You can still continue with checkout.');
+        }
+      }
+    }
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setStep(2);
+  };
+
+  const handleContinueToPayment = () => {
+    setError('');
+    if (!cartSynced) {
+      setNotice('Syncing your saved cart. Please wait a moment before continuing.');
+      return;
+    }
+    setUpiPaymentInitiated(false);
+    setUtrNumber('');
+    setStep(3);
   };
 
   const handleVerifyAndPlaceOrder = async () => {
@@ -421,6 +558,16 @@ export default function CartScreen() {
     }
     if (!cartSynced) {
       setNotice('Syncing your saved cart. Please wait a moment before placing the order.');
+      return;
+    }
+    if (!meetsMinimumCartValue) {
+      setError(`Your order must be at least ${formatPrice(minimumCartValue)} before placing it.`);
+      setStep(0);
+      return;
+    }
+
+    if (!upiPaymentInitiated) {
+      setError('Tap the fixed Pay via UPI button first, then enter the transaction reference.');
       return;
     }
 
@@ -482,7 +629,8 @@ export default function CartScreen() {
         },
         deliveryLocation: [deliveryAddress.trim(), deliveryLandmark.trim(), deliveryCity.trim()].filter(Boolean).join(', '),
         items: orderItems,
-        subtotal,
+        subtotal: subtotal + volumeSavings,
+        quantityDiscount: volumeSavings,
         couponCode: activeCoupon?.code ?? null,
         couponDiscount: couponDiscountAmount,
         deliveryDistanceKm,
@@ -506,6 +654,9 @@ export default function CartScreen() {
       const productRefs = new Map(lines.map((line) => [line.product.id, doc(firestore, 'products', line.product.id)]));
       await runTransaction(firestore, async (transaction) => {
         const liveSnapshots = await Promise.all([...productRefs.entries()].map(async ([productId, reference]) => [productId, await transaction.get(reference)] as const));
+        const liveCommerceSnapshot = await transaction.get(doc(firestore, 'store_config', 'commerce'));
+        const liveMinimumCartValue = Math.max(0, Number(liveCommerceSnapshot.data()?.minimumCartValue) || 0);
+        if (subtotal < liveMinimumCartValue) throw new Error(`This store now requires a minimum cart value of ${formatPrice(liveMinimumCartValue)}.`);
         const workingProducts = new Map<string, Record<string, unknown>>();
         const parsedProducts = new Map<string, ReturnType<typeof productFromFirestore>>();
         for (const [productId, snapshot] of liveSnapshots) {
@@ -618,7 +769,7 @@ export default function CartScreen() {
       // Clear cart on successful order creation
       clear();
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      setStep(3);
+      setStep(4);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not place order. Please try again or call support.');
     } finally {
@@ -680,69 +831,41 @@ export default function CartScreen() {
     <View style={[styles.screen, { backgroundColor: config?.appearance?.colors?.background || Brand.colors.canvas }]}>
       <StatusBar style="dark" />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={[styles.header, { paddingTop: insets.top + 6, backgroundColor: config?.appearance?.colors?.background || Brand.colors.canvas }]}>
+          <View style={styles.headerLeft}>
+            <Pressable accessibilityRole="button" accessibilityLabel={step > 0 && step < 4 ? 'Back to previous checkout step' : step === 4 ? 'View your orders' : 'Go back to shopping'} onPress={handleCartBack} style={styles.backButton}>
+              <ArrowLeft size={19} color="#1D1D1F" />
+            </Pressable>
+            <View>
+              <Text style={styles.title}>
+                {step === 0 && 'Your cart'}
+                {step === 1 && 'Delivery details'}
+                {step === 2 && 'Payment method'}
+                {step === 3 && 'Make payment'}
+                {step === 4 && 'Order placed'}
+              </Text>
+            </View>
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Call support" onPress={handleCallSupport} style={styles.supportButtonTop}>
+            <PhoneCall size={17} color="#6E6E73" />
+          </Pressable>
+        </View>
         <ScrollView
-          contentContainerStyle={[styles.content, { paddingTop: insets.top + 14, paddingBottom: insets.bottom + 90 }]}
+          contentContainerStyle={[styles.content, { paddingTop: 10, paddingBottom: insets.bottom + 112 }]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          {/* Header & Step Wizard Bar */}
-          <View style={styles.header}>
-            <View style={styles.headerLeft}>
-              {step > 0 && step < 3 ? (
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => setStep((cur) => (cur - 1) as 0 | 1 | 2)}
-                  style={styles.backButton}
-                >
-                  <ArrowLeft size={18} color="#101B5A" />
-                </Pressable>
-              ) : null}
-              <View>
-                <Text style={styles.eyebrow}>WHOLESALE ORDER</Text>
-                <Text style={styles.title}>
-                  {step === 0 && 'Shopping Cart'}
-                  {step === 1 && 'Delivery & Payment'}
-                  {step === 2 && 'Pay via UPI'}
-                  {step === 3 && 'Order Confirmed!'}
-                </Text>
-              </View>
-            </View>
-
-            {/* Quick Call Support Icon */}
-            <Pressable accessibilityRole="button" onPress={handleCallSupport} style={styles.supportButtonTop}>
-              <PhoneCall size={16} color="#101B5A" />
-              <Text style={styles.supportButtonText}>Support</Text>
-            </Pressable>
-          </View>
-
-          {/* Amazon-style Step Breadcrumb */}
-          {lines.length > 0 || step === 3 ? (
-            <View style={styles.wizardBar}>
-              <View style={[styles.wizardStep, step >= 0 && styles.wizardStepActive]}>
-                <View style={[styles.wizardDot, step >= 0 && styles.wizardDotActive]}>
-                  {step > 0 ? <Check size={11} color="#FFFFFF" strokeWidth={3} /> : <Text style={styles.wizardDotNum}>1</Text>}
-                </View>
-                <Text style={[styles.wizardLabel, step >= 0 && styles.wizardLabelActive]}>Items</Text>
-              </View>
-              <View style={[styles.wizardLine, step >= 1 && styles.wizardLineActive]} />
-              <View style={[styles.wizardStep, step >= 1 && styles.wizardStepActive]}>
-                <View style={[styles.wizardDot, step >= 1 && styles.wizardDotActive]}>
-                  {step > 1 ? <Check size={11} color="#FFFFFF" strokeWidth={3} /> : <Text style={styles.wizardDotNum}>2</Text>}
-                </View>
-                <Text style={[styles.wizardLabel, step >= 1 && styles.wizardLabelActive]}>Delivery</Text>
-              </View>
-              <View style={[styles.wizardLine, step >= 2 && styles.wizardLineActive]} />
-              <View style={[styles.wizardStep, step >= 2 && styles.wizardStepActive]}>
-                <View style={[styles.wizardDot, step >= 2 && styles.wizardDotActive]}>
-                  {step > 2 ? <Check size={11} color="#FFFFFF" strokeWidth={3} /> : <Text style={styles.wizardDotNum}>3</Text>}
-                </View>
-                <Text style={[styles.wizardLabel, step >= 2 && styles.wizardLabelActive]}>UPI Pay</Text>
-              </View>
+          {/* Checkout progress */}
+          {lines.length > 0 && step < 4 ? (
+            <View style={styles.progressBlock}>
+              <View style={styles.progressMeta}><Text style={styles.progressLabel}>CHECKOUT</Text><Text style={styles.progressCount}>STEP {step + 1} OF 4</Text></View>
+              <View style={styles.progressTrack}><View style={[styles.progressValue, { width: `${((step + 1) / 4) * 100}%` }]} /></View>
+              <Text style={styles.progressStage}>{['Cart', 'Delivery', 'Payment method', 'Payment'][step]}</Text>
             </View>
           ) : null}
 
           {/* Error and Notice banners */}
-          {cartSyncError && step < 3 ? <Text style={styles.errorBox}>{cartSyncError}</Text> : !cartSynced && step < 3 ? <Text style={styles.noticeBox}>Syncing your saved cart to your account.</Text> : null}
+          {cartSyncError && step < 4 ? <Text style={styles.errorBox}>{cartSyncError}</Text> : !cartSynced && step < 4 ? <Text style={styles.noticeBox}>Syncing your saved cart to your account.</Text> : null}
           {error ? <Text style={styles.errorBox}>{error}</Text> : null}
           {notice ? <Text style={styles.noticeBox}>{notice}</Text> : null}
 
@@ -766,9 +889,11 @@ export default function CartScreen() {
                     {lines.map((line) => {
                       const image = productImageSource(line.product.images[0] || line.product.image);
                       const pairs = line.quantity * line.pairsPerSet;
-                      const baseRate = line.product.price || line.product.netRate || 0;
+                      const baseRate = line.sizeSet?.price ?? line.product.price ?? line.product.netRate ?? 0;
                       const discountPercent = quantityDiscountPercent(config?.offers ?? [], line.product.id, pairs);
                       const lineTotal = pairs * baseRate * (1 - discountPercent / 100);
+                      const lineSavings = pairs * baseRate * discountPercent / 100;
+                      const productReward = (config?.offers ?? []).find((offer) => offer.kind === 'product_reward' && offer.productId === line.product.id);
 
                       return (
                         <View key={line.key} style={styles.lineCard}>
@@ -799,6 +924,8 @@ export default function CartScreen() {
                               <Text style={styles.unitPrice}>
                                 {formatPrice(baseRate)} / pair
                               </Text>
+                              {discountPercent > 0 ? <Text style={styles.lineOffer}>Volume offer · {discountPercent}% off · save {formatPrice(lineSavings)}</Text> : null}
+                              {productReward ? <Text style={styles.lineOffer}>{productReward.title}</Text> : null}
                             </View>
                           </Pressable>
 
@@ -846,17 +973,43 @@ export default function CartScreen() {
                     })}
                   </View>
 
+                  <View style={styles.rewardsSection}>
+                    <View style={styles.rewardsHeading}>
+                      <View style={styles.rewardIcon}><Gift size={17} color={colors.ink} /></View>
+                      <View style={styles.rewardsHeadingCopy}><Text style={styles.rewardsTitle}>Retailer rewards</Text><Text style={styles.rewardsSubtitle}>Your order progress and active offers</Text></View>
+                    </View>
+                    {latestUnlockedCartReward ? <View style={styles.cartRewardRow}>
+                      <View style={styles.rewardCopy}><Text style={styles.cartRewardTitle}>{latestUnlockedCartReward.title}</Text><Text style={styles.cartRewardMeta}>{latestUnlockedCartReward.description || 'Unlocked for this order'}</Text></View>
+                      <Text style={[styles.rewardStatus, styles.rewardStatusUnlocked]}>UNLOCKED</Text>
+                    </View> : null}
+                    {nextCartReward && nextCartReward.thresholdAmount && nextCartReward.id !== latestUnlockedCartReward?.id && subtotal < nextCartReward.thresholdAmount ? <View style={styles.cartRewardRow}>
+                      <View style={styles.rewardCopy}><Text style={styles.cartRewardTitle}>{nextCartReward.title}</Text><Text style={styles.cartRewardMeta}>{nextCartReward.description || `${formatPrice(nextCartReward.thresholdAmount - subtotal)} away`}</Text></View>
+                      <Text style={styles.rewardStatus}>{formatPrice(nextCartReward.thresholdAmount)}</Text>
+                    </View> : null}
+                    <Pressable accessibilityRole="button" accessibilityLabel="View winter retailer scheme rewards" onPress={() => router.push('/retailer-winter-scheme')} style={({ pressed }) => [styles.schemeBanner, pressed && styles.pressed]}>
+                      <View style={styles.schemeIcon}><Gift size={18} color={colors.ink} /></View>
+                      <View style={styles.schemeCopy}>
+                        <Text style={styles.schemeEyebrow}>FOOTWEARKART WINTER SCHEME</Text>
+                        <Text style={styles.schemeTitle}>{unlockedSchemeReward ? `${unlockedSchemeReward.reward} unlocked` : `Unlock ${SCHEME_REWARDS[0].reward}`}</Text>
+                        <View style={styles.schemeProgressTrack}><View style={[styles.schemeProgressFill, { width: `${Math.max(3, schemeProgress * 100)}%` }]} /></View>
+                        <Text style={styles.schemeHint}>{unlockedSchemeReward ? `${unlockedSchemeReward.amount}+ purchase reward${nextSchemeReward ? ` · Add ${formatPrice(nextSchemeReward.threshold - subtotal)} for ${nextSchemeReward.reward}` : ' · All scheme rewards unlocked'}` : `Add ${formatPrice(SCHEME_REWARDS[0].threshold - subtotal)} to unlock ${SCHEME_REWARDS[0].reward}`}</Text>
+                      </View>
+                      <ArrowRight size={16} color={colors.ink} />
+                    </Pressable>
+                    {!cartRewardOffers.length && !volumeSavings ? <Text style={styles.noOfferHint}>More retailer offers will appear here when available.</Text> : null}
+                  </View>
+
                   {/* Coupon Code Card */}
                   <View style={styles.card}>
                     <View style={styles.cardHeader}>
-                      <Tag size={16} color="#101B5A" />
-                      <Text style={styles.cardTitle}>Have a Coupon Code?</Text>
+                      <Tag size={16} color={colors.muted} />
+                      <Text style={styles.cardTitle}>Promo code</Text>
                     </View>
 
                     {activeCoupon ? (
                       <View style={styles.appliedCouponRow}>
                         <View style={styles.appliedCouponInfo}>
-                          <Text style={styles.appliedCouponCode}>🎉 {activeCoupon.code} APPLIED</Text>
+                          <Text style={styles.appliedCouponCode}>{activeCoupon.code} APPLIED</Text>
                           <Text style={styles.appliedCouponDesc}>{activeCoupon.description} · -{formatPrice(activeCoupon.discountAmount)}</Text>
                         </View>
                         <Pressable onPress={handleRemoveCoupon} style={styles.removeCouponBtn}>
@@ -886,7 +1039,8 @@ export default function CartScreen() {
                   {/* Price Summary */}
                   <View style={styles.card}>
                     <Text style={styles.cardTitle}>Order Summary</Text>
-                    <SummaryRow label={`Subtotal (${pairCount} pairs)`} amount={formatPrice(subtotal)} />
+                    <SummaryRow label={`Items subtotal (${pairCount} pairs)`} amount={formatPrice(subtotal + volumeSavings)} />
+                    {volumeSavings > 0 ? <SummaryRow label="Quantity offer savings" amount={`−${formatPrice(volumeSavings)}`} highlight /> : null}
                     {activeCoupon ? (
                       <SummaryRow label={`Coupon Discount (${activeCoupon.code})`} amount={`-${formatPrice(activeCoupon.discountAmount)}`} highlight />
                     ) : null}
@@ -896,21 +1050,19 @@ export default function CartScreen() {
                     />
                     <View style={styles.divider} />
                     <SummaryRow label="Total Order Value" amount={formatPrice(total)} strong />
+                    {minimumCartValue > 0 ? <View style={[styles.minimumOrderNote, meetsMinimumCartValue ? styles.minimumOrderMet : styles.minimumOrderNeeded]}>
+                      <View style={styles.minimumOrderCopy}>
+                        <Text style={styles.minimumOrderTitle}>{meetsMinimumCartValue ? 'Minimum order reached' : `Add ${formatPrice(cartMinimumRemaining)} to continue`}</Text>
+                        <Text style={styles.minimumOrderCaption}>Minimum cart value · {formatPrice(minimumCartValue)}</Text>
+                      </View>
+                      {meetsMinimumCartValue ? <CheckCircle2 size={18} color="#247346" /> : <ShoppingBag size={18} color="#9A5D0B" />}
+                    </View> : null}
 
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={handleGoToDeliveryStep}
-                      disabled={!cartSynced}
-                      style={({ pressed }) => [styles.primaryButton, { backgroundColor: config?.appearance?.colors?.primary || '#063DBA' }, !cartSynced && styles.disabled, pressed && styles.pressed]}
-                    >
-                      <Text style={styles.primaryButtonText}>Continue to Delivery & Payment</Text>
-                      <ArrowRight size={18} color="#FFFFFF" />
-                    </Pressable>
                   </View>
 
                   {/* Support Contact helper */}
                   <Pressable accessibilityRole="button" onPress={handleCallSupport} style={styles.supportHelpBox}>
-                    <PhoneCall size={18} color="#101B5A" />
+                    <PhoneCall size={18} color={colors.muted} />
                     <View style={{ flex: 1 }}>
                       <Text style={styles.supportHelpTitle}>Need help with wholesale order?</Text>
                       <Text style={styles.supportHelpSub}>Call Support FootwearKart: {SUPPORT_PHONE}</Text>
@@ -920,7 +1072,7 @@ export default function CartScreen() {
               ) : (
                 <View style={styles.emptyCart}>
                   <View style={styles.emptyCartIconWrap}>
-                    <ShoppingBag size={32} color="#101B5A" />
+                    <ShoppingBag size={30} color={colors.muted} />
                   </View>
                   <Text style={styles.emptyTitle}>Your Wholesale Cart is Empty</Text>
                   <Text style={styles.emptyBody}>
@@ -929,7 +1081,7 @@ export default function CartScreen() {
                   <Pressable
                     accessibilityRole="button"
                     onPress={() => router.navigate('/explore')}
-                    style={[styles.primaryButton, { backgroundColor: config?.appearance?.colors?.primary || '#063DBA' }]}
+                    style={styles.primaryButton}
                   >
                     <Text style={styles.primaryButtonText}>Browse Wholesale Styles</Text>
                     <ArrowRight size={18} color="#FFFFFF" />
@@ -945,9 +1097,32 @@ export default function CartScreen() {
               {/* Delivery Address Card */}
               <View style={styles.card}>
                 <View style={styles.cardHeader}>
-                  <MapPin size={17} color="#101B5A" />
+                  <MapPin size={17} color={colors.muted} />
                   <Text style={styles.cardTitle}>Delivery Address</Text>
                 </View>
+
+                {savedAddresses.length > 0 && !addingAddress ? <>
+                  <Text style={styles.cardSubtitle}>Choose a saved address for this order.</Text>
+                  {savedAddresses.map((address, index) => {
+                    const selected = selectedAddressId === address.id;
+                    return <View key={address.id} style={[styles.savedAddressCard, selected && styles.savedAddressCardSelected]}>
+                      <View style={styles.savedAddressTop}>
+                        <View style={styles.savedAddressLabelWrap}><MapPin size={15} color={colors.muted} /><Text style={styles.savedAddressLabel}>{address.label || `Address ${index + 1}`}</Text></View>
+                        {selected ? <CheckCircle2 size={18} color="#247346" /> : null}
+                      </View>
+                      <Text style={styles.savedAddressName}>{address.name || 'Delivery address'} · {address.phone || deliveryPhone}</Text>
+                      <Text style={styles.savedAddressText}>{[address.address, address.landmark, address.city, address.state].filter(Boolean).join(', ')}</Text>
+                      <Pressable accessibilityRole="button" onPress={() => handleSelectSavedAddress(address)} style={[styles.deliverAddressButton, selected && styles.deliverAddressButtonSelected]}>
+                        <Text style={[styles.deliverAddressButtonText, selected && styles.deliverAddressButtonTextSelected]}>{selected ? 'Delivering to this address' : 'Deliver to this address'}</Text>
+                        {selected ? <Check size={15} color="#FFFFFF" /> : <ArrowRight size={15} color={colors.muted} />}
+                      </Pressable>
+                    </View>;
+                  })}
+                  <Pressable accessibilityRole="button" onPress={() => { setAddingAddress(true); setSelectedAddressId(''); setDeliveryName(''); setDeliveryPhone(user?.phoneNumber?.replace('+91', '') || ''); setDeliveryAddress(''); setDeliveryLandmark(''); setDeliveryCity(''); setCoordinates(null); }} style={styles.addAddressButton}>
+                    <Text style={styles.addAddressButtonText}>+ Add another address</Text>
+                  </Pressable>
+                </> : <>
+                {savedAddresses.length > 0 ? <Text style={styles.cardSubtitle}>New address · saved as Address {savedAddresses.length + 1} for next time.</Text> : null}
 
                 {/* Auto detect location */}
                 <Pressable
@@ -957,9 +1132,9 @@ export default function CartScreen() {
                   style={styles.detectLocationBtn}
                 >
                   {locationBusy ? (
-                    <ActivityIndicator size="small" color="#101B5A" />
+                    <ActivityIndicator size="small" color={colors.ink} />
                   ) : (
-                    <MapPin size={16} color="#101B5A" />
+                    <MapPin size={16} color={colors.muted} />
                   )}
                   <Text style={styles.detectLocationText}>
                     {locationBusy ? 'Detecting your location...' : 'Automatically Detect Location (GPS)'}
@@ -1015,6 +1190,8 @@ export default function CartScreen() {
                   placeholderTextColor="#99958C"
                   style={styles.input}
                 />
+                {savedAddresses.length > 0 ? <Pressable accessibilityRole="button" onPress={() => { setAddingAddress(false); const first = savedAddresses[0]; if (first) handleSelectSavedAddress(first); }} style={styles.addAddressButton}><Text style={styles.addAddressButtonText}>Choose a saved address</Text></Pressable> : null}
+                </>}
 
                 {/* Delivery timing display */}
                 <View style={styles.deliveryTimingCard}>
@@ -1032,131 +1209,65 @@ export default function CartScreen() {
                 </View>
               </View>
 
-              {/* Payment Method Selection Card */}
+            </>
+          )}
+
+          {/* STEP 2: Select payment method */}
+          {step === 2 && (
+            <>
               <View style={styles.card}>
-                <View style={styles.cardHeader}>
-                  <CreditCard size={17} color="#101B5A" />
-                  <Text style={styles.cardTitle}>Select Payment Method</Text>
-                </View>
-
-                {/* Cash on Delivery option */}
-                <Pressable
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: paymentMode === 'cod' }}
-                  onPress={() => setPaymentMode('cod')}
-                  style={[styles.paymentMethodCard, paymentMode === 'cod' && styles.paymentMethodCardSelected]}
-                >
-                  <View style={[styles.radioCircle, paymentMode === 'cod' && styles.radioCircleActive]}>
-                    {paymentMode === 'cod' ? <View style={styles.radioDot} /> : null}
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.paymentMethodTitle}>Cash on Delivery (10% Advance via UPI)</Text>
-                    <Text style={styles.paymentMethodDesc}>
-                      Pay 10% advance ({formatPrice(Math.round(total * 0.1))}) via UPI deeplink now to confirm order. Pay remaining 90% ({formatPrice(total - Math.round(total * 0.1))}) in cash when order arrives!
-                    </Text>
-                  </View>
+                <View style={styles.cardHeader}><CreditCard size={17} color={colors.muted} /><Text style={styles.cardTitle}>Choose how you want to pay</Text></View>
+                <Text style={styles.cardSubtitle}>Select a payment method to see the amount due before opening your UPI app.</Text>
+                <Pressable accessibilityRole="radio" accessibilityState={{ selected: paymentMode === 'cod' }} onPress={() => handlePaymentModeChange('cod')} style={[styles.paymentMethodCard, paymentMode === 'cod' && styles.paymentMethodCardSelected]}>
+                  <View style={[styles.radioCircle, paymentMode === 'cod' && styles.radioCircleActive]}>{paymentMode === 'cod' ? <View style={styles.radioDot} /> : null}</View>
+                  <View style={{ flex: 1 }}><Text style={styles.paymentMethodTitle}>Cash on Delivery</Text><Text style={styles.paymentMethodDesc}>Pay a 10% advance ({formatPrice(Math.round(total * 0.1))}) by UPI. Pay the remaining {formatPrice(total - Math.round(total * 0.1))} in cash on delivery.</Text></View>
                 </Pressable>
-
-                {/* Full UPI Payment option */}
-                <Pressable
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: paymentMode === 'upi' }}
-                  onPress={() => setPaymentMode('upi')}
-                  style={[styles.paymentMethodCard, paymentMode === 'upi' && styles.paymentMethodCardSelected]}
-                >
-                  <View style={[styles.radioCircle, paymentMode === 'upi' && styles.radioCircleActive]}>
-                    {paymentMode === 'upi' ? <View style={styles.radioDot} /> : null}
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.paymentMethodTitle}>UPI Full Payment (100% Online)</Text>
-                    <Text style={styles.paymentMethodDesc}>
-                      Pay full amount ({formatPrice(total)}) via UPI deeplink now for direct express dispatch from Siwan.
-                    </Text>
-                  </View>
+                <Pressable accessibilityRole="radio" accessibilityState={{ selected: paymentMode === 'upi' }} onPress={() => handlePaymentModeChange('upi')} style={[styles.paymentMethodCard, paymentMode === 'upi' && styles.paymentMethodCardSelected]}>
+                  <View style={[styles.radioCircle, paymentMode === 'upi' && styles.radioCircleActive]}>{paymentMode === 'upi' ? <View style={styles.radioDot} /> : null}</View>
+                  <View style={{ flex: 1 }}><Text style={styles.paymentMethodTitle}>Pay in full by UPI</Text><Text style={styles.paymentMethodDesc}>Pay the full order amount of {formatPrice(total)} now.</Text></View>
                 </Pressable>
               </View>
-
-              {/* Amount Due Breakdown */}
               <View style={styles.card}>
-                <SummaryRow label="Total Order Value" amount={formatPrice(total)} />
-                <SummaryRow
-                  label={paymentMode === 'cod' ? 'Advance Due Now (10% via UPI)' : 'Amount Due Now via UPI'}
-                  amount={formatPrice(amountDueNow)}
-                  strong
-                  highlight
-                />
-                {paymentMode === 'cod' ? (
-                  <SummaryRow label="Balance on Delivery (Cash)" amount={formatPrice(balanceDueOnDelivery)} />
-                ) : null}
-
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={handleGoToPaymentStep}
-                  style={({ pressed }) => [styles.primaryButton, { backgroundColor: config?.appearance?.colors?.primary || '#063DBA' }, pressed && styles.pressed]}
-                >
-                  <Text style={styles.primaryButtonText}>Proceed to UPI Payment</Text>
-                  <ArrowRight size={18} color="#FFFFFF" />
-                </Pressable>
+                <Text style={styles.cardTitle}>Payment summary</Text>
+                <SummaryRow label="Total order value" amount={formatPrice(total)} />
+                <SummaryRow label={paymentMode === 'cod' ? 'Advance due now · UPI' : 'Pay now · UPI'} amount={formatPrice(amountDueNow)} strong highlight />
+                {paymentMode === 'cod' ? <SummaryRow label="Balance on delivery · Cash" amount={formatPrice(balanceDueOnDelivery)} /> : null}
               </View>
             </>
           )}
 
-          {/* STEP 2: UPI Deeplink Payment & Transaction UTR Verification */}
-          {step === 2 && (
+          {/* STEP 3: UPI Deeplink Payment & Transaction UTR Verification */}
+          {step === 3 && (
             <>
-              {/* Payment Amount Card */}
-              <View style={styles.upiAmountCard}>
-                <Text style={styles.upiAmountLabel}>
-                  {paymentMode === 'cod' ? '10% ADVANCE PAYMENT DUE NOW' : 'TOTAL PAYMENT DUE NOW'}
-                </Text>
-                <Text style={styles.upiAmountValue}>{formatPrice(amountDueNow)}</Text>
-                {paymentMode === 'cod' ? (
-                  <Text style={styles.upiAmountSub}>
-                    Remaining {formatPrice(balanceDueOnDelivery)} to be paid in cash on delivery.
-                  </Text>
-                ) : null}
-              </View>
-
               {/* UPI Deeplink Action Card */}
               <View style={styles.card}>
                 <View style={styles.cardHeader}>
-                  <CreditCard size={17} color="#101B5A" />
+                  <CreditCard size={17} color={colors.muted} />
                   <Text style={styles.cardTitle}>Pay with UPI App</Text>
                 </View>
 
-                {/* Big Active UPI Deeplink Button */}
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={handleOpenUpiApp}
-                  style={({ pressed }) => [styles.payUpiButton, pressed && styles.pressed]}
-                >
-                  <CreditCard size={20} color="#FFFFFF" />
-                  <Text style={styles.payUpiButtonText}>Pay {formatPrice(amountDueNow)} via UPI App</Text>
-                </Pressable>
-                <Text style={styles.helperText}>
-                  Opens Google Pay, PhonePe, Paytm, BHIM, or any installed UPI application.
-                </Text>
+                <Text style={styles.cardSubtitle}>Use the fixed button at the bottom to open your UPI app. Once you return, you can enter the transaction reference.</Text>
 
                 {/* UPI Details card with Copy Button */}
-                <View style={styles.upiDetailsBox}>
+                {upiPaymentInitiated ? <View style={styles.upiDetailsBox}>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.upiDetailLabel}>OR PAY MANUALLY TO UPI ID:</Text>
                     <Text style={styles.upiIdText}>{UPI_ID}</Text>
                     <Text style={styles.upiBankText}>Bank: {UPI_BANK} · FootwearKart</Text>
                   </View>
                   <Pressable accessibilityRole="button" onPress={handleCopyUpi} style={styles.copyBtn}>
-                    {copiedUpi ? <Check size={16} color="#1F7A4D" /> : <Copy size={16} color="#101B5A" />}
+                    {copiedUpi ? <Check size={16} color="#1F7A4D" /> : <Copy size={16} color={colors.muted} />}
                     <Text style={[styles.copyBtnText, copiedUpi && { color: '#2A6436' }]}>
                       {copiedUpi ? 'Copied!' : 'Copy'}
                     </Text>
                   </Pressable>
-                </View>
+                </View> : <View style={styles.paymentGateNote}><CreditCard size={17} color={Brand.colors.primary} /><Text style={styles.paymentGateText}>UTR entry unlocks after you tap “Pay via UPI” below.</Text></View>}
               </View>
 
               {/* UTR Number Input Card */}
-              <View style={styles.card}>
+              {upiPaymentInitiated ? <View style={styles.card}>
                 <View style={styles.cardHeader}>
-                  <CheckCircle2 size={17} color="#101B5A" />
+                  <CheckCircle2 size={17} color={colors.ink} />
                   <Text style={styles.cardTitle}>Enter Transaction UTR Number</Text>
                 </View>
                 <Text style={styles.cardSubtitle}>
@@ -1173,31 +1284,11 @@ export default function CartScreen() {
                   style={styles.utrInput}
                 />
 
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={handleVerifyAndPlaceOrder}
-                  disabled={checkoutBusy || !cartSynced || !utrNumber.trim()}
-                  style={({ pressed }) => [
-                    styles.primaryButton,
-                    { backgroundColor: config?.appearance?.colors?.primary || '#063DBA' },
-                    (!utrNumber.trim() || checkoutBusy || !cartSynced) && styles.disabled,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  {checkoutBusy ? (
-                    <ActivityIndicator color="#FFFFFF" />
-                  ) : (
-                    <>
-                      <Text style={styles.primaryButtonText}>Verify & Place Order</Text>
-                      <ArrowRight size={18} color="#FFFFFF" />
-                    </>
-                  )}
-                </Pressable>
-              </View>
+              </View> : null}
 
               {/* Call Support Helpline Button */}
               <Pressable accessibilityRole="button" onPress={handleCallSupport} style={styles.supportHelpBox}>
-                <PhoneCall size={18} color="#101B5A" />
+                <PhoneCall size={18} color={colors.ink} />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.supportHelpTitle}>Payment question or assistance?</Text>
                   <Text style={styles.supportHelpSub}>Call FootwearKart Support: {SUPPORT_PHONE}</Text>
@@ -1209,8 +1300,8 @@ export default function CartScreen() {
             </>
           )}
 
-          {/* STEP 3: Order Placed Confirmation Screen */}
-          {step === 3 && placedOrder && (
+          {/* STEP 4: Order Placed Confirmation Screen */}
+          {step === 4 && placedOrder && (
             <View style={styles.confirmationCard}>
               <View style={styles.confirmMark}>
                 <Check size={36} color="#FFFFFF" strokeWidth={3} />
@@ -1257,9 +1348,9 @@ export default function CartScreen() {
                 style={styles.receiptButton}
               >
                 {receiptBusy ? (
-                  <ActivityIndicator color="#101B5A" />
+                  <ActivityIndicator color={colors.ink} />
                 ) : (
-                  <Upload size={16} color="#101B5A" />
+                  <Upload size={16} color={colors.ink} />
                 )}
                 <Text style={styles.receiptButtonText}>
                   {placedOrder.paymentReceiptUrl ? 'Receipt Uploaded ✓' : 'Upload Payment Screenshot (Optional)'}
@@ -1273,7 +1364,7 @@ export default function CartScreen() {
 
               {/* Call Support Button */}
               <Pressable accessibilityRole="button" onPress={handleCallSupport} style={styles.supportButtonConfirm}>
-                <PhoneCall size={16} color="#101B5A" />
+                <PhoneCall size={16} color={colors.ink} />
                 <Text style={styles.supportButtonConfirmText}>Call Support FootwearKart: {SUPPORT_PHONE}</Text>
               </Pressable>
 
@@ -1288,9 +1379,55 @@ export default function CartScreen() {
             </View>
           )}
         </ScrollView>
+        {step < 4 && lines.length > 0 ? <View style={[styles.checkoutDock, { paddingBottom: Math.max(insets.bottom, 10) + 8 }]}>
+          <View style={styles.checkoutDockInner}>
+            <View style={styles.dockAmount}>
+              <Text style={styles.dockCaption}>{step === 3 ? paymentMode === 'cod' ? 'ADVANCE DUE NOW' : 'PAY NOW' : step === 0 ? 'CART TOTAL' : 'ORDER TOTAL'}</Text>
+              <Text style={styles.dockPrice}>{formatPrice(step === 3 ? amountDueNow : total)}</Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ disabled: step === 0 ? !cartSynced || !meetsMinimumCartValue : step === 2 ? !cartSynced : step === 3 ? checkoutBusy || !cartSynced || (upiPaymentInitiated && !utrNumber.trim()) : false, busy: checkoutBusy }}
+              onPress={() => step === 0 ? handleGoToDeliveryStep() : step === 1 ? handleGoToPaymentStep() : step === 2 ? handleContinueToPayment() : upiPaymentInitiated ? handleVerifyAndPlaceOrder() : handleOpenUpiApp()}
+              disabled={step === 0 ? !cartSynced || !meetsMinimumCartValue : step === 2 ? !cartSynced : step === 3 ? checkoutBusy || !cartSynced || (upiPaymentInitiated && !utrNumber.trim()) : false}
+              style={({ pressed }) => [styles.dockButton, (step === 0 && (!cartSynced || !meetsMinimumCartValue) || step === 2 && !cartSynced || step === 3 && (checkoutBusy || !cartSynced || (upiPaymentInitiated && !utrNumber.trim()))) && styles.disabled, pressed && styles.pressed]}
+            >
+              {checkoutBusy ? <ActivityIndicator color="#FFFFFF" /> : <><Text style={styles.dockButtonText}>{step === 0 ? 'Continue to delivery' : step === 1 ? 'Continue to payment method' : step === 2 ? 'Continue to payment' : upiPaymentInitiated ? 'Verify & place order' : `Pay ${formatPrice(amountDueNow)} via UPI`}</Text><ArrowRight size={17} color="#FFFFFF" /></>}
+            </Pressable>
+          </View>
+          {step === 0 && !meetsMinimumCartValue ? <Text style={styles.dockHint}>Add {formatPrice(cartMinimumRemaining)} to meet the minimum order</Text> : step === 3 ? <Text style={styles.dockHint}>{!upiPaymentInitiated ? 'Tap Pay via UPI to start payment; then enter your UTR.' : paymentMode === 'cod' ? `Balance due on delivery ${formatPrice(balanceDueOnDelivery)}` : 'Your full order amount is due via UPI'}</Text> : null}
+        </View> : null}
       </KeyboardAvoidingView>
     </View>
   );
+}
+
+function addressesForProfile(profile: RetailerProfile | null): SavedDeliveryAddress[] {
+  if (!profile) return [];
+  const addresses = Array.isArray(profile.addresses)
+    ? profile.addresses.filter((item) => item && typeof item.address === 'string' && item.address.trim()).map((item, index) => ({
+      ...item,
+      id: typeof item.id === 'string' && item.id ? item.id : `saved-address-${index + 1}`,
+      label: item.label || `Address ${index + 1}`,
+    }))
+    : [];
+  if (addresses.length) return addresses;
+  if (typeof profile.address === 'string' && profile.address.trim()) {
+    return [{
+      id: 'legacy-address-1',
+      label: 'Address 1',
+      name: profile.name || profile.businessName,
+      phone: profile.phone,
+      address: profile.address,
+      landmark: profile.landmark,
+      city: [profile.location, profile.postalCode].filter(Boolean).join(', '),
+      postalCode: profile.postalCode,
+      state: profile.state,
+      latitude: profile.latitude,
+      longitude: profile.longitude,
+    }];
+  }
+  return [];
 }
 
 function SummaryRow({
@@ -1317,104 +1454,115 @@ function SummaryRow({
 }
 
 const colors = {
-  ink: Brand.colors.ink,
-  muted: Brand.colors.secondary,
-  line: Brand.colors.line,
-  cardBg: Brand.colors.surface,
-  canvas: Brand.colors.canvas,
-  green: Brand.colors.success,
-  gold: Brand.colors.warning,
+  ink: '#1D1D1F',
+  muted: '#6E6E73',
+  line: '#E5E5EA',
+  cardBg: '#FFFFFF',
+  canvas: '#F5F5F7',
+  green: '#248A3D',
+  gold: '#6E6E73',
 };
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.canvas },
   loadingScreen: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.canvas },
-  content: { width: '100%', maxWidth: 720, alignSelf: 'center', gap: 18, paddingHorizontal: 20 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  backButton: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
-  eyebrow: { color: colors.muted, fontSize: 11, fontWeight: '600', letterSpacing: 0.2 },
-  title: { marginTop: 3, color: colors.ink, fontSize: 29, fontWeight: '700', letterSpacing: -0.7 },
-  supportButtonTop: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 15, paddingVertical: 10, borderRadius: 999, backgroundColor: '#FFFFFF' },
-  supportButtonText: { color: colors.ink, fontSize: 12, fontWeight: '700' },
-  wizardBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 2, marginVertical: 6 },
-  wizardStep: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  wizardStepActive: {},
-  wizardDot: { width: 27, height: 27, borderRadius: 14, backgroundColor: colors.line, alignItems: 'center', justifyContent: 'center' },
-  wizardDotActive: { backgroundColor: Brand.colors.primary },
-  wizardDotNum: { color: '#FFFFFF', fontSize: 11, fontWeight: '800' },
-  wizardLabel: { color: colors.muted, fontSize: 12, fontWeight: '500' },
-  wizardLabelActive: { color: Brand.colors.primary, fontWeight: '700' },
-  wizardLine: { flex: 1, height: 2, backgroundColor: colors.line, marginHorizontal: 8 },
-  wizardLineActive: { backgroundColor: Brand.colors.primary },
-  deliveryBadge: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 15, borderRadius: 22, backgroundColor: Brand.colors.tint },
-  deliveryBadgeText: { color: Brand.colors.ink, fontSize: 13, fontWeight: '600' },
-  lineList: { gap: 12 },
-  lineCard: { padding: 16, borderRadius: 24, backgroundColor: '#FFFFFF' },
+  content: { width: '100%', maxWidth: 720, alignSelf: 'center', gap: 16, paddingHorizontal: 20 },
+  header: { minHeight: 62, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingBottom: 8 },
+  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  backButton: { width: 38, height: 38, borderRadius: 19, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+  title: { color: colors.ink, fontSize: 24, fontWeight: '600', letterSpacing: -0.55 },
+  supportButtonTop: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 19, backgroundColor: '#FFFFFF' },
+  progressBlock: { gap: 8, paddingTop: 3, paddingBottom: 2 },
+  progressMeta: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  progressLabel: { color: colors.muted, fontSize: 9, fontWeight: '600', letterSpacing: 1 },
+  progressCount: { color: colors.muted, fontSize: 10, fontWeight: '500', fontVariant: ['tabular-nums'] },
+  progressTrack: { height: 2, overflow: 'hidden', borderRadius: 1, backgroundColor: '#E1E1E5' },
+  progressValue: { height: '100%', borderRadius: 1, backgroundColor: colors.ink },
+  progressStage: { color: colors.ink, fontSize: 13, fontWeight: '500' },
+  deliveryBadge: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 2, paddingVertical: 3, backgroundColor: 'transparent' },
+  deliveryBadgeText: { color: colors.muted, fontSize: 12, fontWeight: '500' },
+  lineList: { gap: 10 },
+  lineCard: { padding: 14, borderRadius: 18, backgroundColor: '#FFFFFF' },
   lineTop: { flexDirection: 'row', gap: 12 },
-  lineImageWrap: { width: 82, height: 82, borderRadius: 18, backgroundColor: '#FFFFFF', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  lineImageWrap: { width: 82, height: 82, borderRadius: 13, backgroundColor: '#F5F5F7', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   lineImage: { width: '100%', height: '100%' },
   imageFallback: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   imageFallbackText: { color: '#99958C', fontSize: 24, fontWeight: '800' },
   lineInfo: { flex: 1, justifyContent: 'center' },
-  lineBrand: { color: colors.muted, fontSize: 10, fontWeight: '800', textTransform: 'uppercase' },
-  lineName: { color: colors.ink, fontSize: 14, fontWeight: '700', marginTop: 2 },
-  lineVariant: { color: colors.muted, fontSize: 12, marginTop: 4 },
-  unitPrice: { color: colors.ink, fontSize: 12, fontWeight: '800', marginTop: 3 },
-  lineDivider: { height: 1, backgroundColor: colors.line, marginVertical: 12 },
+  lineBrand: { color: colors.muted, fontSize: 10, fontWeight: '500' },
+  lineName: { color: colors.ink, fontSize: 14, fontWeight: '600', marginTop: 2 },
+  lineVariant: { color: colors.muted, fontSize: 11, marginTop: 4 },
+  unitPrice: { color: colors.ink, fontSize: 12, fontWeight: '600', marginTop: 3 },
+  lineOffer: { color: '#21734B', fontSize: 10, fontWeight: '700', marginTop: 3 },
+  lineDivider: { height: 1, backgroundColor: '#F0F0F2', marginVertical: 10 },
   lineBottom: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  stepper: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 5, backgroundColor: Brand.colors.tint },
-  stepperButton: { width: 32, height: 32, borderRadius: 16, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: 9, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 4, backgroundColor: '#F5F5F7' },
+  stepperButton: { width: 30, height: 30, borderRadius: 15, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   stepperDisabled: { opacity: 0.35 },
   stepperGlyph: { color: colors.ink, fontSize: 16, fontWeight: '800' },
-  stepperValue: { color: colors.ink, fontSize: 12, fontWeight: '800', minWidth: 44, textAlign: 'center' },
+  stepperValue: { color: colors.ink, fontSize: 11, fontWeight: '600', minWidth: 40, textAlign: 'center' },
   lineTotalGroup: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  lineTotal: { color: colors.ink, fontSize: 16, fontWeight: '800' },
+  lineTotal: { color: colors.ink, fontSize: 15, fontWeight: '600' },
   removeButton: { padding: 6 },
-  card: { padding: 19, borderRadius: 24, backgroundColor: '#FFFFFF', gap: 14 },
+  card: { padding: 18, borderRadius: 18, backgroundColor: '#FFFFFF', gap: 13 },
   cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  cardTitle: { color: colors.ink, fontSize: 15, fontWeight: '800' },
-  cardSubtitle: { color: colors.muted, fontSize: 13, lineHeight: 19 },
+  cardTitle: { color: colors.ink, fontSize: 16, fontWeight: '600', letterSpacing: -0.15 },
+  cardSubtitle: { color: colors.muted, fontSize: 12, lineHeight: 18 },
   couponInputRow: { flexDirection: 'row', gap: 10 },
-  couponInput: { flex: 1, minHeight: 50, borderRadius: 16, paddingHorizontal: 16, fontSize: 14, color: colors.ink, backgroundColor: colors.canvas },
-  applyCouponBtn: { minWidth: 88, borderRadius: 999, backgroundColor: Brand.colors.primary, alignItems: 'center', justifyContent: 'center' },
-  applyCouponBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
+  couponInput: { flex: 1, minHeight: 46, borderRadius: 12, paddingHorizontal: 14, fontSize: 13, color: colors.ink, backgroundColor: '#F5F5F7' },
+  applyCouponBtn: { minWidth: 82, borderRadius: 12, backgroundColor: '#F5F5F7', alignItems: 'center', justifyContent: 'center' },
+  applyCouponBtnText: { color: colors.ink, fontSize: 12, fontWeight: '600' },
   couponErrorText: { color: '#B9281C', fontSize: 11, fontWeight: '600' },
-  appliedCouponRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 15, borderRadius: 18, backgroundColor: '#EAF5EF' },
+  appliedCouponRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 13, borderRadius: 12, backgroundColor: '#F5F5F7' },
   appliedCouponInfo: { flex: 1 },
-  appliedCouponCode: { color: '#2A6436', fontSize: 12, fontWeight: '800' },
-  appliedCouponDesc: { color: '#4E6B53', fontSize: 11, marginTop: 2 },
+  appliedCouponCode: { color: colors.ink, fontSize: 12, fontWeight: '600' },
+  appliedCouponDesc: { color: colors.muted, fontSize: 11, marginTop: 2 },
   removeCouponBtn: { paddingHorizontal: 10, paddingVertical: 6 },
-  removeCouponText: { color: '#A03226', fontSize: 12, fontWeight: '800' },
-  detectLocationBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, padding: 13, borderRadius: 999, backgroundColor: Brand.colors.tint },
-  detectLocationText: { color: colors.ink, fontSize: 12, fontWeight: '800' },
-  fieldLabel: { color: colors.ink, fontSize: 12, fontWeight: '600', marginTop: 4 },
-  input: { minHeight: 54, borderRadius: 16, paddingHorizontal: 16, fontSize: 14, color: colors.ink, backgroundColor: '#FFFFFF' },
-  deliveryTimingCard: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 15, borderRadius: 20, backgroundColor: Brand.colors.tint, marginTop: 8 },
-  deliveryTimingTitle: { color: Brand.colors.primary, fontSize: 14, fontWeight: '700' },
+  removeCouponText: { color: colors.muted, fontSize: 12, fontWeight: '600' },
+  detectLocationBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 44, padding: 11, borderRadius: 12, backgroundColor: '#F5F5F7' },
+  detectLocationText: { color: colors.ink, fontSize: 12, fontWeight: '600' },
+  fieldLabel: { color: colors.ink, fontSize: 11, fontWeight: '600', marginTop: 4 },
+  input: { minHeight: 48, borderRadius: 12, paddingHorizontal: 14, fontSize: 14, color: colors.ink, backgroundColor: '#F5F5F7' },
+  deliveryTimingCard: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 12, backgroundColor: '#F5F5F7', marginTop: 6 },
+  deliveryTimingTitle: { color: colors.ink, fontSize: 12, fontWeight: '600' },
   deliveryTimingSub: { color: colors.muted, fontSize: 12, marginTop: 3 },
-  paymentMethodCard: { flexDirection: 'row', alignItems: 'flex-start', gap: 13, padding: 17, borderRadius: 20, backgroundColor: colors.canvas },
-  paymentMethodCardSelected: { backgroundColor: Brand.colors.tint },
-  radioCircle: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, borderColor: colors.line, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
-  radioCircleActive: { borderColor: Brand.colors.primary },
-  radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: Brand.colors.primary },
-  paymentMethodTitle: { color: colors.ink, fontSize: 14, fontWeight: '800' },
+  savedAddressCard: { gap: 8, padding: 14, borderRadius: 14, backgroundColor: '#F5F5F7', borderWidth: 1, borderColor: 'transparent' },
+  savedAddressCardSelected: { borderColor: '#C7C7CC', backgroundColor: '#FFFFFF' },
+  savedAddressTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  savedAddressLabelWrap: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  savedAddressLabel: { color: colors.ink, fontSize: 12, fontWeight: '600' },
+  savedAddressName: { color: colors.ink, fontSize: 12, fontWeight: '500' },
+  savedAddressText: { color: colors.muted, fontSize: 12, lineHeight: 18 },
+  deliverAddressButton: { minHeight: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: 12, borderRadius: 11, backgroundColor: '#FFFFFF' },
+  deliverAddressButtonSelected: { backgroundColor: '#1D1D1F' },
+  deliverAddressButtonText: { color: colors.ink, fontSize: 12, fontWeight: '600' },
+  deliverAddressButtonTextSelected: { color: '#FFFFFF' },
+  addAddressButton: { minHeight: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: '#F5F5F7' },
+  addAddressButtonText: { color: colors.ink, fontSize: 12, fontWeight: '600' },
+  paymentMethodCard: { flexDirection: 'row', alignItems: 'flex-start', gap: 13, padding: 15, borderRadius: 14, backgroundColor: '#F5F5F7', borderWidth: 1, borderColor: 'transparent' },
+  paymentMethodCardSelected: { backgroundColor: '#FFFFFF', borderColor: '#C7C7CC' },
+  radioCircle: { width: 19, height: 19, borderRadius: 10, borderWidth: 1.4, borderColor: '#A1A1A6', alignItems: 'center', justifyContent: 'center', marginTop: 2 },
+  radioCircleActive: { borderColor: colors.ink },
+  radioDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.ink },
+  paymentMethodTitle: { color: colors.ink, fontSize: 14, fontWeight: '600' },
   paymentMethodDesc: { color: colors.muted, fontSize: 12, lineHeight: 18, marginTop: 4 },
-  upiAmountCard: { padding: 24, borderRadius: 26, backgroundColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
+  upiAmountCard: { padding: 22, borderRadius: 18, backgroundColor: '#1D1D1F', alignItems: 'center', justifyContent: 'center' },
   upiAmountLabel: { color: '#C7D8FF', fontSize: 11, fontWeight: '600', letterSpacing: 0.3 },
   upiAmountValue: { color: '#FFFFFF', fontSize: 36, fontWeight: '900', marginTop: 4 },
   upiAmountSub: { color: 'rgba(255,255,255,0.78)', fontSize: 12, marginTop: 4, textAlign: 'center' },
-  payUpiButton: { minHeight: 56, borderRadius: 999, backgroundColor: Brand.colors.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
+  payUpiButton: { minHeight: 52, borderRadius: 15, backgroundColor: '#1D1D1F', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
   payUpiButtonText: { color: '#FFFFFF', fontSize: 15, fontWeight: '800' },
   helperText: { color: '#7E7A71', fontSize: 11, textAlign: 'center' },
   upiDetailsBox: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: 16, borderRadius: 20, backgroundColor: colors.canvas },
+  paymentGateNote: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 14, backgroundColor: Brand.colors.tint },
+  paymentGateText: { flex: 1, color: colors.ink, fontSize: 12, fontWeight: '600', lineHeight: 18 },
   upiDetailLabel: { color: colors.muted, fontSize: 10, fontWeight: '600', letterSpacing: 0.2 },
   upiIdText: { color: colors.ink, fontSize: 14, fontWeight: '800', marginTop: 2 },
   upiBankText: { color: '#6E6B63', fontSize: 11, marginTop: 1 },
   copyBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 999, backgroundColor: '#FFFFFF' },
   copyBtnText: { color: colors.ink, fontSize: 12, fontWeight: '800' },
   utrInput: { minHeight: 54, borderRadius: 16, paddingHorizontal: 16, fontSize: 15, fontWeight: '700', color: colors.ink, backgroundColor: colors.canvas },
-  supportHelpBox: { flexDirection: 'row', alignItems: 'center', gap: 13, padding: 16, borderRadius: 22, backgroundColor: '#FFFFFF' },
+  supportHelpBox: { flexDirection: 'row', alignItems: 'center', gap: 13, padding: 14, borderRadius: 16, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: colors.line },
   supportHelpTitle: { color: colors.ink, fontSize: 13, fontWeight: '800' },
   supportHelpSub: { color: '#6E6B63', fontSize: 11, marginTop: 2 },
   callPill: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: Brand.colors.primary },
@@ -1425,8 +1573,43 @@ const styles = StyleSheet.create({
   summaryStrong: { fontSize: 16, fontWeight: '900', color: colors.ink },
   highlightText: { color: '#2A6436', fontWeight: '800' },
   divider: { height: 1, backgroundColor: colors.line, marginVertical: 6 },
-  primaryButton: { minHeight: 56, borderRadius: 999, backgroundColor: Brand.colors.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, marginTop: 5 },
+  primaryButton: { minHeight: 52, borderRadius: 15, backgroundColor: '#1D1D1F', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, marginTop: 5 },
   primaryButtonText: { color: '#FFFFFF', fontSize: 15, fontWeight: '800' },
+  minimumOrderNote: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 16, borderWidth: 1 },
+  minimumOrderMet: { backgroundColor: '#F5F5F7', borderColor: '#E5E5EA' },
+  minimumOrderNeeded: { backgroundColor: '#F5F5F7', borderColor: '#E5E5EA' },
+  minimumOrderCopy: { flex: 1, gap: 3 },
+  minimumOrderTitle: { color: colors.ink, fontSize: 12, fontWeight: '800' },
+  minimumOrderCaption: { color: '#6E6B63', fontSize: 10 },
+  rewardsSection: { gap: 12, padding: 14, borderRadius: 16, backgroundColor: '#FFFFFF' },
+  rewardsHeading: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  rewardIcon: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 11, backgroundColor: '#F5F5F7' },
+  rewardsHeadingCopy: { flex: 1, gap: 2 },
+  rewardsTitle: { color: colors.ink, fontSize: 14, fontWeight: '800' },
+  rewardsSubtitle: { color: colors.muted, fontSize: 10 },
+  cartRewardRow: { minHeight: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.line },
+  rewardCopy: { flex: 1, gap: 3 },
+  cartRewardTitle: { color: colors.ink, fontSize: 12, fontWeight: '700' },
+  cartRewardMeta: { color: colors.muted, fontSize: 10, lineHeight: 15 },
+  rewardStatus: { color: Brand.colors.primary, fontSize: 10, fontWeight: '800' },
+  rewardStatusUnlocked: { color: '#21734B' },
+  schemeBanner: { flexDirection: 'row', alignItems: 'center', gap: 11, padding: 13, borderRadius: 14, backgroundColor: '#F5F5F7', borderWidth: 1, borderColor: '#E5E5EA' },
+  schemeIcon: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 11, backgroundColor: '#FFFFFF' },
+  schemeCopy: { flex: 1, gap: 4 },
+  schemeEyebrow: { color: colors.muted, fontSize: 8, fontWeight: '600', letterSpacing: 0.8 },
+  schemeTitle: { color: colors.ink, fontSize: 12, fontWeight: '600' },
+  schemeProgressTrack: { height: 3, marginTop: 3, overflow: 'hidden', borderRadius: 3, backgroundColor: '#D2D2D7' },
+  schemeProgressFill: { height: '100%', borderRadius: 3, backgroundColor: colors.ink },
+  schemeHint: { color: colors.muted, fontSize: 9, lineHeight: 13 },
+  noOfferHint: { color: colors.muted, fontSize: 10 },
+  checkoutDock: { paddingHorizontal: 16, paddingTop: 10, backgroundColor: '#FFFFFF', borderTopWidth: 1, borderTopColor: colors.line },
+  checkoutDockInner: { width: '100%', maxWidth: 688, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 13 },
+  dockAmount: { minWidth: 96, gap: 2 },
+  dockCaption: { color: colors.muted, fontSize: 9, fontWeight: '800', letterSpacing: 0.5 },
+  dockPrice: { color: colors.ink, fontSize: 20, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  dockButton: { minHeight: 50, flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, paddingHorizontal: 12, borderRadius: 14, backgroundColor: '#1D1D1F' },
+  dockButtonText: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
+  dockHint: { marginTop: 5, color: colors.muted, fontSize: 10, textAlign: 'center' },
   confirmationCard: { padding: 26, borderRadius: 28, backgroundColor: '#FFFFFF', alignItems: 'center', gap: 16 },
   confirmMark: { width: 68, height: 68, borderRadius: 34, backgroundColor: '#2A6436', alignItems: 'center', justifyContent: 'center' },
   confirmTitle: { color: colors.ink, fontSize: 24, fontWeight: '900', textAlign: 'center' },

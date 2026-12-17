@@ -4,7 +4,7 @@ import { useFonts as useSatisfyFonts } from '@expo-google-fonts/satisfy/useFonts
 import { LinearGradient } from 'expo-linear-gradient';
 import { SymbolView } from 'expo-symbols';
 import { StatusBar } from 'expo-status-bar';
-import { router } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import { createContext, memo, useCallback, useContext, useDeferredValue, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { FlatList, Modal, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, interpolate, runOnJS, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withTiming } from 'react-native-reanimated';
@@ -22,7 +22,7 @@ import { searchCatalog } from '@/lib/catalog-search';
 import { recordUserInteraction } from '@/lib/user-activity';
 
 type FeedSection = { id: string; title: string; subtitle?: string; products: Product[]; loading?: boolean };
-type HomeFeedSection = FeedSection & { eyebrow: string; onSeeAll: () => void; seeAllLabel?: string; loading?: boolean };
+type HomeFeedSection = FeedSection & { eyebrow: string; onSeeAll: () => void; seeAllLabel?: string; loading?: boolean; layout?: 'rail' | 'grid' };
 type LegalDocument = 'privacy' | 'terms';
 type HomeSearchState = { value: string; onChangeText: (value: string) => void };
 const HomeSearchStateContext = createContext<HomeSearchState | null>(null);
@@ -56,11 +56,11 @@ const WINTER_SNOW = [
   { left: '96%', delay: 5300, duration: 9000, size: 13, drift: 15, opacity: 0.6, crystal: true },
 ] as const;
 const WINTER_CATEGORY_TILES: { id: string; label: string; image: number; category: string; search?: string; backgroundColor?: string }[] = [
-  { id: 'premium-sneakers', label: 'Premium sneakers', image: require('@/assets/images/winter-campaign/premium-sneakers.png'), category: 'Sneakers' },
-  { id: 'mens-sandals', label: 'Men’s sandals', image: require('@/assets/images/winter-campaign/mens-sandals.png'), category: 'Sandals' },
-  { id: 'sliders', label: 'Sliders', image: require('@/assets/images/winter-campaign/sliders.png'), category: 'Slippers', backgroundColor: '#F1F1F1' },
-  { id: 'school-shoes', label: 'School shoes', image: require('@/assets/images/winter-campaign/school-shoes.png'), category: 'School Shoes', backgroundColor: '#F7F7F7' },
-  { id: 'womens-winter-bellies', label: 'Women’s winter bellies', image: require('@/assets/images/winter-campaign/womens-winter-bellies-v2.png'), category: 'Women’s Winter Bellies', search: 'women bellies', backgroundColor: '#FEFEFE' },
+  { id: 'premium-sneakers', label: 'Sneakers', image: require('@/assets/images/winter-campaign/premium-sneakers.png'), category: 'Sneakers' },
+  { id: 'school-shoes', label: 'School Shoes', image: require('@/assets/images/winter-campaign/school-shoes.png'), category: 'School Shoes', backgroundColor: '#F7F7F7' },
+  { id: 'mens-sandals', label: 'Men’s Sandals', image: require('@/assets/images/winter-campaign/mens-sandals.png'), category: 'Men’s Sandals' },
+  { id: 'womens-winter-bellies', label: 'Women’s Bellies', image: require('@/assets/images/winter-campaign/womens-winter-bellies-v2.png'), category: 'Women’s Winter Bellies', backgroundColor: '#FEFEFE' },
+  { id: 'sliders', label: 'Sliders', image: require('@/assets/images/winter-campaign/sliders.png'), category: 'Sliders', backgroundColor: '#F1F1F1' },
 ];
 const LEGAL_DOCUMENTS: Record<LegalDocument, { title: string; intro: string; sections: { title: string; body: string }[] }> = {
   privacy: {
@@ -91,6 +91,7 @@ const LEGAL_DOCUMENTS: Record<LegalDocument, { title: string; intro: string; sec
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
+  const isFocused = useIsFocused();
   const [satisfyLoaded] = useSatisfyFonts({ Satisfy_400Regular });
   const [winterBannerWidth, setWinterBannerWidth] = useState(0);
   const [stickySearchVisible, setStickySearchVisible] = useState(false);
@@ -98,7 +99,7 @@ export default function HomeScreen() {
   const stickyProgress = useSharedValue(0);
   const stickySearchThreshold = insets.top + 72;
   const { preferences } = useLaunchSplash();
-  const { products, curatedProducts, curatedLoading, config, loading, error } = useCatalog();
+  const { products, curatedProducts, curatedLoading, config, loading, loadingMore, hasMore, loadMore, error } = useCatalog();
   const { user } = useSavedProducts();
   const [legalDocument, setLegalDocument] = useState<LegalDocument | null>(null);
   const [retailerProfile, setRetailerProfile] = useState<{ userId: string; categories: string[]; buyingRange: string; location: string; businessName: string } | null>(null);
@@ -121,7 +122,6 @@ export default function HomeScreen() {
   const retailerPreferences = retailerProfile?.userId === user?.uid ? retailerProfile : null;
   const retailerCategories = retailerPreferences?.categories.length ? retailerPreferences.categories : preferences.categories;
   const buyingRange = retailerPreferences?.buyingRange || preferences.buyingRange;
-  const retailerLocation = retailerPreferences?.location || preferences.location;
   const retailerBusinessName = retailerPreferences?.businessName || preferences.businessName;
   const preferredPriceRange = useMemo(() => {
     const values: Record<string, [number, number]> = {
@@ -146,7 +146,7 @@ export default function HomeScreen() {
 
   const productById = useMemo(() => new Map(rankedProducts.map((product) => [product.id, product])), [rankedProducts]);
   const adminSections = useMemo<FeedSection[]>(() => (config?.sectionCatalogues ?? [])
-    .filter((section) => section.active && section.productIds.length > 0)
+    .filter((section) => section.active && section.productIds.length > 0 && !/^high demand$/i.test(section.title.trim()))
     .map((section) => {
       const sectionProducts = section.productIds.map((id) => productById.get(id)).filter((product): product is Product => Boolean(product)).slice(0, 10);
       return {
@@ -159,16 +159,26 @@ export default function HomeScreen() {
     })
     .filter((section) => section.products.length > 0 || section.loading), [config?.sectionCatalogues, curatedLoading, productById]);
 
-  const popularProducts = useMemo(() => rankedProducts.slice(0, 10), [rankedProducts]);
-  const storeProducts = useMemo(() => retailerCategories.length
-    ? rankedProducts.filter((product) => retailerCategories.some((category) => productMatchesCategory(product, category))).slice(0, 10)
-    : [], [rankedProducts, retailerCategories]);
   const recentArrivals = useMemo(() => products.filter(isProductVisible)
     .sort((left, right) => (right.createdAt ?? 0) - (left.createdAt ?? 0))
     .slice(0, 8), [products]);
   const winterFootwearProducts = useMemo(() => rankedProducts
     .filter((product) => /boot|sneaker|trainer|running shoe|sports shoe|formal shoe|casual shoe|school shoe|closed shoe|loafer|clog/i.test(`${product.name} ${product.category}`))
     .slice(0, 10), [rankedProducts]);
+  const trendingProducts = useMemo(() => (config?.trendingProductIds ?? [])
+    .flatMap((id) => {
+      const product = productById.get(id);
+      return product && isProductVisible(product) ? [product] : [];
+    })
+    .slice(0, 12), [config?.trendingProductIds, productById]);
+  const trendingProductsLoading = Boolean((config?.trendingProductIds.length ?? 0) > 0 && curatedLoading && !trendingProducts.length);
+  const womenPickProducts = useMemo(() => (config?.womenPickProductIds ?? [])
+    .flatMap((id) => {
+      const product = productById.get(id);
+      return product && isProductVisible(product) ? [product] : [];
+    })
+    .slice(0, 12), [config?.womenPickProductIds, productById]);
+  const womenPickProductsLoading = Boolean((config?.womenPickProductIds.length ?? 0) > 0 && curatedLoading && !womenPickProducts.length);
   const searchProducts = useMemo(() => {
     const unique = new Map<string, Product>();
     [...curatedProducts, ...products].forEach((product) => unique.set(product.id, product));
@@ -180,22 +190,23 @@ export default function HomeScreen() {
   const homeSections = useMemo<HomeFeedSection[]>(() => {
     const sections: HomeFeedSection[] = [];
     if (winterFootwearProducts.length || loading || curatedLoading) {
-      sections.push({ id: 'winter-footwear-edit', title: 'Winter footwear, ready to stock', eyebrow: 'SCHOOL · WORK · EVERYDAY', subtitle: 'Closed styles for cold mornings and daily wear.', products: winterFootwearProducts, onSeeAll: () => router.navigate('/trending-wholesale'), seeAllLabel: 'See fast-moving styles', loading: loading || curatedLoading });
+      sections.push({ id: 'winter-footwear-edit', title: 'High Demand', eyebrow: 'WINTER FOOTWEAR', subtitle: 'Fast-moving styles for your store.', products: winterFootwearProducts, onSeeAll: () => router.navigate('/trending-wholesale'), seeAllLabel: 'See fast-moving styles', loading: loading || curatedLoading });
     }
     if (appearance?.home?.showNewArrivals !== false && recentArrivals.length) {
       sections.push({ id: 'new-arrivals', title: 'New Arrivals', eyebrow: 'RECENTLY ADDED', products: recentArrivals.slice(0, 4), onSeeAll: () => router.navigate('/new-arrivals'), seeAllLabel: 'See All New Arrivals' });
     }
-    if (appearance?.home?.showRecommendations !== false && storeProducts.length) {
-      sections.push({ id: 'high-demand', title: 'High Demand', eyebrow: retailerLocation ? `FOR RETAILERS IN ${retailerLocation.toUpperCase()}` : 'RETAILER FAVOURITES', products: storeProducts, onSeeAll: () => router.navigate('/trending-wholesale'), seeAllLabel: 'See all high demand' });
+    if (trendingProducts.length || trendingProductsLoading) {
+      sections.push({ id: 'trending-products', title: 'Trending Products', eyebrow: 'CURATED · VIRAL · HIGH DEMAND', subtitle: 'Retailer picks with strong customer pull.', products: trendingProducts, onSeeAll: () => router.navigate('/trending-viral'), seeAllLabel: 'See all trending products', loading: trendingProductsLoading });
     }
     sections.push(...adminSections.map((section) => ({ ...section, id: `catalog-${section.id}`, eyebrow: 'SELECTED FOR RETAILERS', onSeeAll: () => router.navigate('/explore') })));
-    if (appearance?.home?.showRecommendations !== false && !storeProducts.length) {
-      sections.push({ id: 'high-demand-fallback', title: 'High Demand', eyebrow: 'RETAILER FAVOURITES', products: popularProducts, onSeeAll: () => router.navigate('/trending-wholesale'), seeAllLabel: 'See all high demand', loading: loading || curatedLoading });
+    if (womenPickProducts.length || womenPickProductsLoading) {
+      sections.push({ id: 'women-picks', title: 'Top Picks for Women’s Footwear', eyebrow: 'WOMEN’S EDIT', subtitle: 'Styles selected for your women’s footwear range.', products: womenPickProducts, onSeeAll: () => router.navigate('/women-picks'), seeAllLabel: 'See all women picks', loading: womenPickProductsLoading });
     }
+    sections.push({ id: 'all-footwear', title: 'All Footwear', eyebrow: 'FULL CATALOG', subtitle: 'Every footwear style, with more loading as you scroll.', products: rankedProducts, onSeeAll: () => router.navigate('/explore'), seeAllLabel: 'Discover all footwear', loading: loading && !rankedProducts.length, layout: 'grid' });
     return sections;
-  }, [adminSections, appearance?.home?.showNewArrivals, appearance?.home?.showRecommendations, curatedLoading, loading, popularProducts, recentArrivals, retailerLocation, storeProducts, winterFootwearProducts]);
+  }, [adminSections, appearance?.home?.showNewArrivals, curatedLoading, loading, rankedProducts, recentArrivals, trendingProducts, trendingProductsLoading, womenPickProducts, womenPickProductsLoading, winterFootwearProducts]);
   const renderHomeSection = useCallback(({ item }: { item: HomeFeedSection }) => (
-    <ProductSection title={item.title} eyebrow={item.eyebrow} subtitle={item.subtitle} products={item.products} onSeeAll={item.onSeeAll} loading={item.loading} seeAllLabel={item.seeAllLabel} />
+    <ProductSection title={item.title} eyebrow={item.eyebrow} subtitle={item.subtitle} products={item.products} onSeeAll={item.onSeeAll} loading={item.loading} seeAllLabel={item.seeAllLabel} layout={item.layout} />
   ), []);
   const openSearch = useCallback((value = '') => {
     recordUserInteraction({ action: 'search.submit', targetType: 'catalog', route: '/explore' });
@@ -244,6 +255,8 @@ export default function HomeScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         onScroll={onHomeScroll}
+        onEndReached={() => { if (hasMore && !loadingMore) void loadMore(); }}
+        onEndReachedThreshold={0.45}
         scrollEventThrottle={16}
         contentContainerStyle={[styles.content, { paddingTop: 0 }]}
         ListHeaderComponent={
@@ -252,7 +265,7 @@ export default function HomeScreen() {
             <View pointerEvents="none" onLayout={({ nativeEvent }) => setWinterBannerWidth((current) => Math.abs(current - nativeEvent.layout.width) < 1 ? current : nativeEvent.layout.width)} style={styles.homeBackgroundClip}>
               <Image source={require('@/assets/images/winter-cabin-snowfield.png')} contentFit="cover" cachePolicy="memory-disk" priority="high" style={StyleSheet.absoluteFill} />
               <LinearGradient colors={['rgba(17,81,151,0.06)', 'rgba(231,246,255,0.02)', 'rgba(223,239,251,0.58)']} locations={[0, 0.48, 1]} style={StyleSheet.absoluteFill} />
-              <WinterSnowfall reducedMotion={reducedMotion} />
+              <WinterSnowfall reducedMotion={reducedMotion} active={isFocused} />
               <LinearGradient pointerEvents="none" colors={['rgba(218,239,255,0)', 'rgba(218,239,255,0.58)', 'rgba(218,239,255,0.84)']} locations={[0, 0.72, 1]} style={styles.winterBaseGlow} />
             </View>
             <View style={[styles.winterHomeTop, { paddingTop: insets.top + 8 }]}>
@@ -294,17 +307,16 @@ export default function HomeScreen() {
           </View>
           <View style={styles.winterCategoriesWrap}>
             <View style={styles.winterRedReveal}>
-              <LinearGradient pointerEvents="none" colors={['#EF5056', '#C91F32', '#8D1524']} locations={[0, 0.55, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
               <Text style={styles.winterOfferEyebrow}>WINTER WHOLESALE OFFER</Text>
               <View style={styles.winterOfferStats}>
                 <View style={styles.winterOfferStat}>
-                  <Text style={styles.winterOfferValue}>UP TO 40%</Text>
-                  <Text style={styles.winterOfferCaption}>margin on branded footwear</Text>
+                  <Text style={styles.winterOfferValue}>3× MARGIN</Text>
+                  <Text style={styles.winterOfferCaption}>on select winter styles</Text>
                 </View>
                 <View style={styles.winterOfferRule} />
                 <View style={styles.winterOfferStat}>
-                  <Text style={styles.winterOfferValue}>3× MARGIN</Text>
-                  <Text style={styles.winterOfferCaption}>on select winter styles</Text>
+                  <Text style={styles.winterOfferValue}>UP TO 40%</Text>
+                  <Text style={styles.winterOfferCaption}>margin on branded footwear</Text>
                 </View>
               </View>
               <View style={styles.winterOfferBenefits}>
@@ -325,10 +337,8 @@ export default function HomeScreen() {
               <Text style={styles.winterCategoriesSubtitle}>High-margin styles with strong customer demand this winter.</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.winterCategoriesRail}>
                 {WINTER_CATEGORY_TILES.map((item) => <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={`Browse ${item.label.toLowerCase()}`} onPress={() => {
-                  const route = item.search ? '/search-results' : '/category/[category]';
-                  recordUserInteraction({ action: 'category.open', targetType: 'category', targetId: item.id, route });
-                  if (item.search) router.push({ pathname: '/search-results', params: { search: item.search } });
-                  else router.push({ pathname: '/category/[category]', params: { category: item.category } });
+                  recordUserInteraction({ action: 'category.open', targetType: 'category', targetId: item.id, route: '/category/[category]' });
+                  router.push({ pathname: '/category/[category]', params: { category: item.category } });
                 }} style={({ pressed }) => [styles.winterCategoryItem, pressed && styles.pressed]}>
                   <View style={[styles.winterCategoryCircle, item.backgroundColor ? { backgroundColor: item.backgroundColor } : null]}><Image source={item.image} contentFit="contain" cachePolicy="memory-disk" style={[styles.winterCategoryImage, item.backgroundColor ? { backgroundColor: item.backgroundColor } : null]} /></View>
                   <Text numberOfLines={2} style={styles.winterCategoryLabel}>{item.label}</Text>
@@ -438,43 +448,65 @@ const HomeSearch = memo(function HomeSearch({ products, onSubmit, onSeeAll, acti
   </View>;
 });
 
-function WinterSnowfall({ reducedMotion }: { reducedMotion: boolean | null }) {
+function WinterSnowfall({ reducedMotion, active }: { reducedMotion: boolean | null; active: boolean }) {
   const [sceneHeight, setSceneHeight] = useState(0);
   return (
     <View pointerEvents="none" onLayout={(event) => setSceneHeight((current) => current === event.nativeEvent.layout.height ? current : event.nativeEvent.layout.height)} style={StyleSheet.absoluteFill}>
-      {WINTER_SNOW.map((flake) => <WinterSnowParticle key={flake.left} {...flake} travelDistance={Math.max(sceneHeight, 360) + 36} reducedMotion={reducedMotion === true} />)}
+      {WINTER_SNOW.map((flake) => <WinterSnowParticle key={flake.left} {...flake} travelDistance={Math.max(sceneHeight, 360) + 36} reducedMotion={reducedMotion === true} active={active} />)}
     </View>
   );
 }
 
-function WinterSnowParticle({ left, delay, duration, size, drift, opacity, travelDistance, reducedMotion, crystal }: { left: `${number}%`; delay: number; duration: number; size: number; drift: number; opacity: number; travelDistance: number; reducedMotion: boolean; crystal: boolean }) {
+function WinterSnowParticle({ left, delay, duration, size, drift, opacity, travelDistance, reducedMotion, active, crystal }: { left: `${number}%`; delay: number; duration: number; size: number; drift: number; opacity: number; travelDistance: number; reducedMotion: boolean; active: boolean; crystal: boolean }) {
   const progress = useSharedValue(0);
   useEffect(() => {
-    if (reducedMotion) return;
+    if (reducedMotion || !active) {
+      cancelAnimation(progress);
+      progress.set(0);
+      return;
+    }
     progress.set(withDelay(delay, withRepeat(withTiming(1, { duration, easing: Easing.linear }), -1, false)));
     return () => cancelAnimation(progress);
-  }, [delay, duration, progress, reducedMotion]);
+  }, [active, delay, duration, progress, reducedMotion]);
+  const animate = active && !reducedMotion;
   const animatedStyle = useAnimatedStyle(() => ({
-    opacity: reducedMotion ? opacity : opacity * interpolate(progress.get(), [0, 0.06, 0.88, 1], [0, 1, 0.92, 0]) * (crystal ? 0.82 + (Math.sin(progress.get() * Math.PI * 10) + 1) * 0.09 : 1),
-    transform: reducedMotion ? undefined : [
+    opacity: !animate ? opacity : opacity * interpolate(progress.get(), [0, 0.06, 0.88, 1], [0, 1, 0.92, 0]) * (crystal ? 0.82 + (Math.sin(progress.get() * Math.PI * 10) + 1) * 0.09 : 1),
+    transform: !animate ? undefined : [
       { translateY: interpolate(progress.get(), [0, 1], [-24, travelDistance]) },
       { translateX: Math.sin(progress.get() * Math.PI * 2) * drift + Math.sin(progress.get() * Math.PI * 5) * drift * 0.16 },
       { rotate: `${interpolate(progress.get(), [0, 1], [-24, crystal ? 92 : 14])}deg` },
       { scale: interpolate(progress.get(), [0, 0.5, 1], [0.78, 1, 0.84]) },
     ],
-  }), [crystal, drift, opacity, reducedMotion, travelDistance]);
+  }), [animate, crystal, drift, opacity, travelDistance]);
   return (
-    <Animated.View style={[styles.snowParticle, { left, top: reducedMotion ? `${(Number.parseInt(left, 10) * 1.7) % 88}%` : 0, width: crystal ? 22 : size, height: crystal ? 24 : size }, animatedStyle]}>
+    <Animated.View style={[styles.snowParticle, { left, top: animate ? 0 : `${(Number.parseInt(left, 10) * 1.7) % 88}%`, width: crystal ? 22 : size, height: crystal ? 24 : size }, animatedStyle]}>
       {crystal ? <Text style={[styles.snowCrystal, { fontSize: size + 3 }]}>{size > 13 ? '❄' : '✧'}</Text> : <View style={[styles.snowDot, { width: size, height: size, borderRadius: size / 2 }]} />}
     </Animated.View>
   );
 }
 
-function ProductSection({ title, eyebrow, subtitle, products, onSeeAll, loading = false, seeAllLabel = 'See All' }: { title: string; eyebrow: string; subtitle?: string; products: Product[]; onSeeAll: () => void; loading?: boolean; seeAllLabel?: string }) {
+function ProductSection({ title, eyebrow, subtitle, products, onSeeAll, loading = false, seeAllLabel = 'See All', layout = 'rail' }: { title: string; eyebrow: string; subtitle?: string; products: Product[]; onSeeAll: () => void; loading?: boolean; seeAllLabel?: string; layout?: 'rail' | 'grid' }) {
   const { width } = useWindowDimensions();
   const { user, savedProductIds, toggleSaved } = useSavedProducts();
   const [saveError, setSaveError] = useState('');
   const cardWidth = Math.min((width - 52) / 2, 245);
+  const renderProductCard = (product: Product) => {
+    const image = productImageSource(product.images[0] || product.image);
+    const saved = savedProductIds.includes(product.id);
+    return <View key={product.id} style={[styles.productCard, { width: cardWidth }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${product.brand} ${product.name}, ${formatPrice(product.price || product.netRate || 0)} per pair`} onPress={() => router.push({ pathname: '/product/[productId]', params: { productId: product.id } })} style={({ pressed }) => [pressed && styles.pressed]}>
+        <View style={styles.productImageWrap}>{image ? <CatalogProductImage source={image} style={styles.productImage} /> : <View style={styles.productFallback}><Text style={styles.productFallbackText}>{(product.brand || product.category).slice(0, 1)}</Text></View>}{productIsSoldOut(product) ? <View style={styles.homeStockBadge}><Text style={styles.homeStockBadgeText}>SOLD OUT</Text></View> : product.inventoryTracked ? <View style={styles.homeStockBadgeAvailable}><Text style={styles.homeStockBadgeAvailableText}>{productStockSummary(product)}</Text></View> : null}</View>
+        <View style={styles.productCopy}><Text numberOfLines={1} style={styles.productBrand}>{product.brand || product.category}</Text><Text numberOfLines={2} style={styles.productName}>{product.name}</Text><Text style={styles.productPrice}>{formatPrice(product.price || product.netRate || 0)} <Text style={styles.productUnit}>/ pair</Text></Text>{isWalkarooProduct(product) ? <Text style={styles.productUnit}>1 set = {pairsPerProductSet(product)} pairs</Text> : null}</View>
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={saved ? 'Remove from saved styles' : 'Save style'} accessibilityState={{ selected: saved }} onPress={() => {
+        if (!user) { router.navigate('/profile'); return; }
+        setSaveError('');
+        void toggleSaved(product.id).catch(() => setSaveError('Could not update saved styles in your account. Check your connection and try again.'));
+      }} hitSlop={8} style={styles.saveProductButton}>
+        <SymbolView name={{ ios: saved ? 'heart.fill' : 'heart', android: saved ? 'favorite' : 'favorite_border', web: saved ? 'favorite' : 'favorite_border' }} tintColor={saved ? '#D9193E' : colors.navy} size={21} />
+      </Pressable>
+    </View>;
+  };
   return (
     <View style={styles.productSection}>
       <View style={styles.sectionHeading}>
@@ -482,7 +514,14 @@ function ProductSection({ title, eyebrow, subtitle, products, onSeeAll, loading 
         <Pressable accessibilityRole="button" accessibilityLabel={seeAllLabel} onPress={() => { recordUserInteraction({ action: 'home.section_open', targetType: 'home_section', targetId: title, route: '/home' }); onSeeAll(); }} style={styles.seeAll}><Text style={styles.seeAllText}>{seeAllLabel}</Text><SymbolView name={{ ios: 'arrow.right', android: 'arrow_forward', web: 'arrow_forward' }} tintColor={colors.blue} size={16} /></Pressable>
       </View>
       {saveError ? <Text style={styles.catalogError}>{saveError}</Text> : null}
-      {products.length ? (
+      {products.length && layout === 'grid' ? (
+        <View style={styles.catalogGrid}>
+          {Array.from({ length: Math.ceil(products.length / 2) }, (_, rowIndex) => {
+            const row = products.slice(rowIndex * 2, rowIndex * 2 + 2);
+            return <View key={`catalog-row-${rowIndex}`} style={styles.catalogGridRow}>{row.map(renderProductCard)}{row.length === 1 ? <View key={`catalog-empty-${rowIndex}`} style={{ width: cardWidth }} /> : null}</View>;
+          })}
+        </View>
+      ) : products.length ? (
         <FlatList
           horizontal
           data={products.slice(0, 12)}
@@ -492,23 +531,7 @@ function ProductSection({ title, eyebrow, subtitle, products, onSeeAll, loading 
           initialNumToRender={3}
           maxToRenderPerBatch={3}
           windowSize={5}
-          renderItem={({ item: product }) => {
-            const image = productImageSource(product.images[0] || product.image);
-            const saved = savedProductIds.includes(product.id);
-            return <View style={[styles.productCard, { width: cardWidth }]}>
-              <Pressable accessibilityRole="button" accessibilityLabel={`${product.brand} ${product.name}, ${formatPrice(product.price || product.netRate || 0)} per pair`} onPress={() => router.push({ pathname: '/product/[productId]', params: { productId: product.id } })} style={({ pressed }) => [pressed && styles.pressed]}>
-                <View style={styles.productImageWrap}>{image ? <CatalogProductImage source={image} style={styles.productImage} /> : <View style={styles.productFallback}><Text style={styles.productFallbackText}>{(product.brand || product.category).slice(0, 1)}</Text></View>}{productIsSoldOut(product) ? <View style={styles.homeStockBadge}><Text style={styles.homeStockBadgeText}>SOLD OUT</Text></View> : product.inventoryTracked ? <View style={styles.homeStockBadgeAvailable}><Text style={styles.homeStockBadgeAvailableText}>{productStockSummary(product)}</Text></View> : null}</View>
-                <View style={styles.productCopy}><Text numberOfLines={1} style={styles.productBrand}>{product.brand || product.category}</Text><Text numberOfLines={2} style={styles.productName}>{product.name}</Text><Text style={styles.productPrice}>{formatPrice(product.price || product.netRate || 0)} <Text style={styles.productUnit}>/ pair</Text></Text>{isWalkarooProduct(product) ? <Text style={styles.productUnit}>1 set = {pairsPerProductSet(product)} pairs</Text> : null}</View>
-              </Pressable>
-              <Pressable accessibilityRole="button" accessibilityLabel={saved ? 'Remove from saved styles' : 'Save style'} accessibilityState={{ selected: saved }} onPress={() => {
-                if (!user) { router.navigate('/profile'); return; }
-                setSaveError('');
-                void toggleSaved(product.id).catch(() => setSaveError('Could not update saved styles in your account. Check your connection and try again.'));
-              }} hitSlop={8} style={styles.saveProductButton}>
-                <SymbolView name={{ ios: saved ? 'heart.fill' : 'heart', android: saved ? 'favorite' : 'favorite_border', web: saved ? 'favorite' : 'favorite_border' }} tintColor={saved ? '#D9193E' : colors.navy} size={21} />
-              </Pressable>
-            </View>;
-          }}
+          renderItem={({ item: product }) => renderProductCard(product)}
         />
       ) : loading ? <ProductRailSkeleton cardWidth={cardWidth} /> : <Text style={styles.emptyFeed}>New styles will appear here as they join the live catalogue.</Text>}
     </View>
@@ -569,7 +592,7 @@ const styles = StyleSheet.create({
   winterCutToothUp: { width: 0, height: 0, borderLeftWidth: 5, borderRightWidth: 5, borderBottomWidth: 7, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderBottomColor: 'rgba(255,255,255,0.9)' },
   winterCutToothDown: { width: 0, height: 0, borderLeftWidth: 5, borderRightWidth: 5, borderTopWidth: 7, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderTopColor: 'rgba(255,255,255,0.9)' },
   winterCategoriesWrap: { width: 'auto', alignSelf: 'stretch', marginHorizontal: -18, marginTop: 0, backgroundColor: '#FFFFFF' },
-  winterRedReveal: { width: '100%', gap: 13, paddingHorizontal: 18, paddingTop: 20, paddingBottom: 22, overflow: 'hidden', backgroundColor: '#C92E3A', borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
+  winterRedReveal: { width: '100%', gap: 13, paddingHorizontal: 18, paddingTop: 20, paddingBottom: 22, overflow: 'hidden', backgroundColor: '#F20D2F', borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
   winterOfferEyebrow: { color: '#FFE1A0', fontSize: 9, lineHeight: 12, fontWeight: '900', letterSpacing: 2.1 },
   winterOfferStats: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: 14 },
   winterOfferStat: { flex: 1, minHeight: 78, justifyContent: 'center', gap: 3, paddingHorizontal: 11, paddingVertical: 9, borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)', borderRadius: 13, backgroundColor: 'rgba(255,255,255,0.1)' },
@@ -605,6 +628,8 @@ const styles = StyleSheet.create({
   seeAll: { minHeight: 30, flexDirection: 'row', alignItems: 'center', gap: 3, paddingLeft: 6 },
   seeAllText: { color: colors.blue, fontSize: 11, fontWeight: '700' },
   productRail: { gap: 10 },
+  catalogGrid: { gap: 12 },
+  catalogGridRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 10, alignItems: 'stretch' },
   productCard: { overflow: 'hidden', position: 'relative', borderRadius: 16, backgroundColor: '#FFFFFF' },
   productImageWrap: { width: '100%', height: 150, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderRadius: 15, backgroundColor: '#FFFFFF' },
   homeStockBadge: { position: 'absolute', top: 8, left: 8, paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8, backgroundColor: '#A32A35' },

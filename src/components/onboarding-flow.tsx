@@ -379,7 +379,7 @@ export function OnboardingFlow({ initialPreferences, onBackToWelcome, onComplete
           <ArrowLeft size={18} color="#282823" />
         </Pressable>
 
-        <Text style={styles.brand}>FootwearKart</Text>
+        <View style={styles.brandLockup}><Text style={styles.brand}>FootwearKart</Text><Text style={styles.brandTagline}>WHOLESALE FOOTWEAR</Text></View>
 
         <View style={styles.topSpacer} />
       </View>
@@ -739,7 +739,9 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 46 },
   topSpacer: { width: 44, height: 44 },
   backButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  brand: { color: Brand.colors.ink, fontSize: 18, fontWeight: '700', letterSpacing: -0.3 },
+  brandLockup: { alignItems: 'center', justifyContent: 'center', gap: 1 },
+  brand: { color: Brand.colors.ink, fontSize: 17, fontWeight: '700', letterSpacing: -0.3 },
+  brandTagline: { color: Brand.colors.secondary, fontSize: 7, fontWeight: '700', letterSpacing: 1.15 },
   progressWrap: { gap: 9, marginTop: 13, marginBottom: 22 },
   categoryProgressWrap: { marginTop: 7, marginBottom: 12 },
   progressLabel: { color: Brand.colors.secondary, fontSize: 12, fontWeight: '600' },

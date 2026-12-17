@@ -16,6 +16,8 @@ export type ProductSizeSet = {
   active?: boolean;
 };
 
+export type ProductAudience = 'kids' | 'men' | 'women' | 'unisex';
+
 export type Product = {
   id: string;
   createdAt?: number;
@@ -29,6 +31,7 @@ export type Product = {
   brand: string;
   brandLogo?: string;
   category: string;
+  audience?: ProductAudience;
   subcategory?: string;
   type?: string;
   material?: string;
@@ -36,6 +39,7 @@ export type Product = {
   description?: string;
   image: string;
   images: string[];
+  video?: string;
   price: number;
   mrp?: number;
   netRate?: number;
@@ -142,6 +146,7 @@ export type RetailerOffer = {
 
 export type StoreCommerceConfig = {
   productSearchIndexVersion?: number;
+  minimumCartValue: number;
   freeDeliveryThreshold: number;
   distanceLimitKm: number;
   deliveryFee: number;
@@ -151,6 +156,8 @@ export type StoreCommerceConfig = {
   brands: string[];
   banners: StoreBanner[];
   festivePickProductIds: string[];
+  trendingProductIds: string[];
+  womenPickProductIds: string[];
   sectionCatalogues: {
     id: string;
     title: string;
@@ -219,6 +226,7 @@ export function productFromFirestore(id: string, data: DocumentData): Product {
     brand: String(data.brand || data.maker || ''),
     brandLogo: data.brandLogo ? String(data.brandLogo) : undefined,
     category: String(data.category || 'Footwear'),
+    audience: data.audience ? String(data.audience).toLowerCase() as ProductAudience : undefined,
     subcategory: data.subcategory ? String(data.subcategory) : undefined,
     type: data.type ? String(data.type) : undefined,
     material: data.material ? String(data.material) : undefined,
@@ -226,6 +234,7 @@ export function productFromFirestore(id: string, data: DocumentData): Product {
     description: data.description ? String(data.description) : undefined,
     image: String(data.image || data.imageUrl || strings(data.images || data.gallery)[0] || ''),
     images: strings(data.images || data.gallery),
+    video: typeof data.video === 'string' ? data.video : typeof data.videoUrl === 'string' ? data.videoUrl : undefined,
     price: number(data.wholesalePrice ?? data.wholesaleRate ?? data.price ?? data.netRate ?? data.looseRate) || 0,
     mrp: number(data.mrp ?? data.mrpPrice ?? data.retailPrice),
     netRate: number(data.netRate ?? data.looseRate),
@@ -253,6 +262,7 @@ export function commerceFromFirestore(data: DocumentData): StoreCommerceConfig {
   };
   return {
     productSearchIndexVersion: finiteAmount(data.productSearchIndexVersion, 0),
+    minimumCartValue: finiteAmount(data.minimumCartValue, 0),
     freeDeliveryThreshold: finiteAmount(data.freeDeliveryThreshold, 4_999),
     distanceLimitKm: finiteAmount(data.distanceLimitKm, 10),
     deliveryFee: finiteAmount(data.deliveryFee, 85),
@@ -264,6 +274,8 @@ export function commerceFromFirestore(data: DocumentData): StoreCommerceConfig {
       ? data.banners.filter((banner: StoreBanner) => banner.active && banner.image)
       : [],
     festivePickProductIds: strings(data.festivePickProductIds),
+    trendingProductIds: strings(data.trendingProductIds),
+    womenPickProductIds: strings(data.womenPickProductIds),
     sectionCatalogues: Array.isArray(data.sectionCatalogues)
       ? data.sectionCatalogues.filter((section) => section.active && Array.isArray(section.productIds))
       : [],
@@ -283,6 +295,9 @@ export function productImageSource(image: unknown) {
 const categoryKeywords: Record<string, string[]> = {
   'Hawai Slippers': ['hawai', 'hawaii', 'flip flop'],
   Sneakers: ['sneaker', 'casual shoe'],
+  'Men’s Sandals': ['sandal'],
+  Sliders: ['slider', 'sliders', 'slide', 'slipper'],
+  'Women’s Winter Bellies': ['bellies', 'ballerina', 'belly'],
   Slippers: ['slipper', 'flip flop', 'hawai', 'chappal', 'slide'],
   'Running Shoes': ['running', 'runner', 'jogging'],
   Sandals: ['sandal'],
@@ -311,6 +326,20 @@ export function productMatchesCategory(product: Product, category: string) {
     .replace(/[-_]/g, ' ');
   const terms = Object.entries(categoryKeywords).find(([name]) => name.toLocaleLowerCase() === category.toLocaleLowerCase())?.[1] ?? [category.toLowerCase()];
   return terms.some((term) => value.includes(term));
+}
+
+export function productAudience(product: Pick<Product, 'audience' | 'name' | 'category' | 'subcategory' | 'type' | 'material' | 'tags'>): ProductAudience | undefined {
+  const selected = String(product.audience || '').trim().toLowerCase();
+  if (selected === 'kids' || selected === 'kid' || selected === 'children' || selected === 'child') return 'kids';
+  if (selected === 'men' || selected === 'mens' || selected === 'male') return 'men';
+  if (selected === 'women' || selected === 'womens' || selected === 'female' || selected === 'ladies') return 'women';
+  if (selected === 'unisex' || selected === 'all') return 'unisex';
+  const terms = [product.name, product.category, product.subcategory, product.type, product.material, ...product.tags]
+    .filter(Boolean).join(' ').toLowerCase().replace(/[^a-z]+/g, ' ').trim();
+  if (/(^| )(kids?|children|child|boys?|girls?|infant|toddler)( |$)/.test(terms)) return 'kids';
+  if (/(^| )(womens?|ladies|lady|female|girls?|heels?|bellies|ballerina)( |$)/.test(terms)) return 'women';
+  if (/(^| )(mens?|male|boys?)( |$)/.test(terms)) return 'men';
+  return undefined;
 }
 
 export function quantityDiscountPercent(offers: RetailerOffer[], productId: string, pairCount: number) {

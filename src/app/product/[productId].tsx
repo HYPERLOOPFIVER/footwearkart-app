@@ -1,16 +1,19 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ArrowLeft, Minus, PhoneCall, Plus, ShoppingCart } from 'lucide-react-native';
+import { ArrowLeft, Check, ChevronRight, Minus, PhoneCall, Plus, ShoppingCart } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as Haptics from 'expo-haptics';
 import { Brand } from '@/constants/theme';
 import { useCart } from '@/components/cart-provider';
 import { useCatalog } from '@/components/catalog-provider';
 import { CatalogProductImage, ProductDetailSkeleton } from '@/components/catalog-skeleton';
+import { ProductMediaGallery } from '@/components/product-media-gallery';
+import { ROUTE_LOADING_DURATION_MS, RouteLoadingScreen } from '@/components/route-loading-screen';
 import { LocalizedText as Text } from '@/components/localized-text';
-import { isProductVisible, pairsPerProductSet, productImageSource, productIsSoldOut, productStock, productStockSummary, sizeSetIsAvailable, sizeSetStock, type Product, type ProductSizeSet } from '@/lib/catalog';
+import { isProductVisible, pairsPerProductSet, productImageSource, productIsSoldOut, productStock, sizeSetIsAvailable, sizeSetStock, type Product, type ProductSizeSet } from '@/lib/catalog';
 import { SUPPORT_PHONE } from '@/lib/delivery';
 import { recordUserInteraction } from '@/lib/user-activity';
 
@@ -20,6 +23,8 @@ export default function ProductScreen() {
   const productId = typeof productIdParam === 'string' ? productIdParam : '';
   const { products, curatedProducts, config, loading, error, retry, loadProduct } = useCatalog();
   const { add } = useCart();
+  const [transitionReadyProductId, setTransitionReadyProductId] = useState('');
+  const [cartConfirmation, setCartConfirmation] = useState<{ productId: string; pairs: number } | null>(null);
   const catalogProduct = useMemo(() => [...curatedProducts, ...products].find((item) => item.id === productId) ?? null, [curatedProducts, productId, products]);
   const [directResult, setDirectResult] = useState<{ productId: string; retryKey: number; product: Product | null; error: string | null }>({ productId: '', retryKey: 0, product: null, error: null });
   const [directRetryKey, setDirectRetryKey] = useState(0);
@@ -32,6 +37,18 @@ export default function ProductScreen() {
   const [selection, setSelection] = useState({ productId, selectedSetIndex: 0, setCount: 1 });
   const selectedSetIndex = selection.productId === productId ? selection.selectedSetIndex : 0;
   const setCount = selection.productId === productId ? selection.setCount : 1;
+
+  useEffect(() => {
+    if (!productId) return;
+    const timer = setTimeout(() => setTransitionReadyProductId(productId), ROUTE_LOADING_DURATION_MS);
+    return () => clearTimeout(timer);
+  }, [productId]);
+
+  useEffect(() => {
+    if (!cartConfirmation) return;
+    const timer = setTimeout(() => setCartConfirmation(null), 2_000);
+    return () => clearTimeout(timer);
+  }, [cartConfirmation]);
 
   useEffect(() => {
     if (productId) recordUserInteraction({ action: 'product.view', targetType: 'product', targetId: productId, route: '/product/[productId]' });
@@ -59,7 +76,6 @@ export default function ProductScreen() {
   const unitPrice = selectedSet?.price ?? product?.price ?? product?.netRate ?? 0;
   const availableSets = product?.inventoryTracked ? (selectedSet ? sizeSetStock(selectedSet) : productStock(product)) : Number.POSITIVE_INFINITY;
   const selectedSetAvailable = Boolean(product && sizeSetIsAvailable(product, selectedSet) && chosenSets <= availableSets);
-  const imageSource = product ? productImageSource(product.images[0] || product.image) : null;
   const related = useMemo(() => product ? products
     .filter((candidate) => candidate.id !== product.id)
     .map((candidate) => ({ candidate, score: (candidate.category === product.category ? 4 : 0) + (candidate.brand === product.brand ? 3 : 0) + (candidate.type && candidate.type === product.type ? 2 : 0) + (candidate.fastMoving ? 1 : 0) }))
@@ -76,11 +92,19 @@ export default function ProductScreen() {
     }
   };
 
+  const addSelectedToCart = () => {
+    if (!product || !add(product, selectedSet, chosenSets)) return;
+    setCartConfirmation({ productId, pairs: chosenSets * pairsPerSet });
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+  };
+
+  if (transitionReadyProductId !== productId) return <RouteLoadingScreen label="Loading product details" />;
+
   if (!product) {
     return <View style={[styles.screen, styles.centered, { backgroundColor: config?.appearance?.colors?.background || Brand.colors.canvas, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }]}> 
       <StatusBar style="dark" />
       {loading || directLoading ? <ProductDetailSkeleton /> : error || directError ? <><Text style={styles.stateTitle}>Style details could not load</Text><Text style={styles.stateCopy}>{directError || error}</Text><Pressable onPress={() => directError ? setDirectRetryKey((key) => key + 1) : retry()} style={styles.retryButton}><Text style={styles.retryLabel}>Try again</Text></Pressable></> : <><Text style={styles.stateTitle}>This style is unavailable</Text><Text style={styles.stateCopy}>It may have been removed from the live catalog.</Text></>}
-      <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.stateBack}><Text style={styles.backLabel}>Go back</Text></Pressable>
+      <Pressable accessibilityRole="button" onPress={() => router.back()} style={({ pressed }) => [styles.stateBack, pressed && styles.pressed]}><Text style={styles.backLabel}>Go back</Text></Pressable>
     </View>;
   }
 
@@ -88,7 +112,7 @@ export default function ProductScreen() {
     <StatusBar style="dark" />
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 12) + 92 }}>
       <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back to category" onPress={() => router.back()} style={styles.backButton}><ArrowLeft size={20} color="#101B5A" /><Text style={styles.backLabel}>Back</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back to category" onPress={() => router.back()} style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}><ArrowLeft size={20} color="#101B5A" /><Text style={styles.backLabel}>Back</Text></Pressable>
         <Text style={styles.topBarLabel}>Product details</Text>
         <Pressable accessibilityRole="button" onPress={callSupport} style={styles.supportCallIcon} accessibilityLabel="Call Support">
           <PhoneCall size={16} color="#101B5A" />
@@ -96,7 +120,7 @@ export default function ProductScreen() {
       </View>
       {supportError ? <Text style={styles.supportError}>{supportError}</Text> : null}
       <View style={styles.heroImageWrap}>
-        {imageSource ? <CatalogProductImage source={imageSource} style={styles.heroImage} /> : <View style={styles.imageFallback}><Text style={styles.fallbackLetter}>{product.brand?.slice(0, 1) || 'F'}</Text></View>}
+        <ProductMediaGallery product={product} height={280} />
         {productIsSoldOut(product) ? <View style={[styles.demandPill, styles.soldOutPill]}><Text style={styles.demandPillText}>CURRENTLY SOLD OUT</Text></View> : product.fastMoving ? <View style={styles.demandPill}><Text style={styles.demandPillText}>FAST MOVING · {product.unitsSold.toLocaleString('en-IN')} SOLD</Text></View> : null}
       </View>
       <View style={styles.content}>
@@ -119,7 +143,7 @@ export default function ProductScreen() {
           <View style={styles.sizeList}>{sizeOptions.map((sizeSet, index) => <Pressable key={sizeSet.label} accessibilityRole="radio" accessibilityState={{ selected: selectedSetIndex === index }} onPress={() => setSelection({ productId, selectedSetIndex: index, setCount: Math.max(1, Math.ceil((sizeSet.moq ?? product.moq) / pairsPerProductSet(product, sizeSet))) })} style={[styles.sizeOption, index === selectedSetIndex && styles.sizeOptionSelected]}>
             <View style={styles.sizeOptionHeading}><View><Text style={styles.sizeOptionName}>{sizeSet.label}</Text><Text style={styles.sizeDescription}>{pairsPerProductSet(product, sizeSet)} pairs per run</Text></View><View style={[styles.radio, index === selectedSetIndex && styles.radioSelected]}>{index === selectedSetIndex ? <View style={styles.radioDot} /> : null}</View></View>
             <Text style={styles.sizeListText}>{sizeSet.sizes.join('   ·   ')}</Text>
-            {product.inventoryTracked ? <Text style={[styles.sizeDescription, sizeSetStock(sizeSet) === 0 && styles.stockUnavailable]}>{sizeSetStock(sizeSet) === 0 ? 'Sold out' : `${productStockSummary(product, sizeSet)} available`}</Text> : null}
+            {product.inventoryTracked && sizeSetStock(sizeSet) === 0 ? <Text style={[styles.sizeDescription, styles.stockUnavailable]}>Currently unavailable</Text> : null}
             {sizeSet.description ? <Text style={styles.sizeDescription}>{sizeSet.description}</Text> : null}
           </Pressable>)}</View>
         </View> : <View style={styles.noSizes}><Text style={styles.sectionTitle}>Sizing</Text><Text style={styles.body}>Contact us to confirm available sizes for this style.</Text></View>}
@@ -127,7 +151,6 @@ export default function ProductScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Order details</Text>
           <Text style={styles.body}>Minimum order · {minimumPairs} pairs. Each quantity step adds one set ({pairsPerSet} pairs).</Text>
-          {product.inventoryTracked ? <Text style={[styles.body, productIsSoldOut(product) && styles.stockUnavailable]}>{selectedSet ? `${productStockSummary(product, selectedSet)} in warehouse stock` : 'Choose an available size run to view stock.'}</Text> : null}
           {product.prebookAvailable ? <Text style={styles.prebook}>Prebook available · {product.prebookDelivery || 'Delivery details on confirmation'}</Text> : null}
         </View>
 
@@ -175,8 +198,13 @@ export default function ProductScreen() {
     </ScrollView>
     <View style={[styles.bottomAction, { paddingBottom: Math.max(insets.bottom, 12) }]}>
       <View style={styles.actionPrice}><Text style={styles.actionPairCount}>{chosenSets * pairsPerSet} pairs</Text><Text style={styles.actionTotal}>₹{Math.round(chosenSets * pairsPerSet * unitPrice).toLocaleString('en-IN')}</Text></View>
-      <Pressable accessibilityRole="button" disabled={unitPrice <= 0 || !selectedSetAvailable} onPress={() => { if (add(product, selectedSet, chosenSets)) router.back(); }} style={[styles.addButton, (unitPrice <= 0 || !selectedSetAvailable) && styles.disabled]}>
-        <ShoppingCart size={17} color="#101B5A" /><Text style={styles.addButtonLabel}>{unitPrice <= 0 ? 'Price unavailable' : !selectedSetAvailable ? 'Sold out' : 'Add to Cart'}</Text>
+      {cartConfirmation?.productId === productId ? <View style={styles.addConfirmation} accessibilityLabel={`${cartConfirmation.pairs} pairs added to your cart`}>
+        <View style={styles.confirmationCopy}><Check size={17} color={Brand.colors.success} strokeWidth={2.5} /><Text style={styles.confirmationLabel}>{cartConfirmation.pairs} pairs added</Text></View>
+        <Pressable accessibilityRole="button" onPress={() => router.push('/cart')} style={styles.viewCartAction}><Text style={styles.viewCartLabel}>View cart</Text><ChevronRight size={15} color={Brand.colors.primary} /></Pressable>
+      </View> : null}
+      <Pressable accessibilityRole="button" accessibilityState={{ disabled: unitPrice <= 0 || !selectedSetAvailable }} disabled={unitPrice <= 0 || !selectedSetAvailable} onPress={addSelectedToCart} style={[styles.addButton, cartConfirmation?.productId === productId && styles.addButtonSuccess, (unitPrice <= 0 || !selectedSetAvailable) && styles.disabled]}>
+        {cartConfirmation?.productId === productId ? <Check size={18} color="#FFFFFF" strokeWidth={2.7} /> : <ShoppingCart size={17} color="#101B5A" />}
+        <Text style={[styles.addButtonLabel, cartConfirmation?.productId === productId && styles.addButtonLabelSuccess]}>{unitPrice <= 0 ? 'Price unavailable' : !selectedSetAvailable ? 'Sold out' : cartConfirmation?.productId === productId ? 'Added to Cart' : 'Add to Cart'}</Text>
       </Pressable>
     </View>
   </View>;
@@ -188,6 +216,7 @@ const styles = StyleSheet.create({
   stateTitle: { color: '#101B5A', fontSize: 20, fontWeight: '800', textAlign: 'center' },
   stateCopy: { color: '#69738A', fontSize: 13, lineHeight: 19, textAlign: 'center' },
   stateBack: { marginTop: 8, paddingHorizontal: 18, paddingVertical: 12, borderRadius: 14, backgroundColor: '#F0F5FF' },
+  pressed: { opacity: 0.72 },
   retryButton: { paddingHorizontal: 17, paddingVertical: 11, borderRadius: 13, backgroundColor: '#101B5A' },
   retryLabel: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
   topBar: { minHeight: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, backgroundColor: 'transparent' },
@@ -260,9 +289,16 @@ const styles = StyleSheet.create({
   relatedName: { color: '#101B5A', fontSize: 11, fontWeight: '700', minHeight: 28 },
   relatedPrice: { marginTop: 4, color: '#101B5A', fontSize: 12, fontWeight: '800' },
   bottomAction: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: '#FFFFFF', borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 16, paddingTop: 10, gap: 8 },
+  addConfirmation: { minHeight: 42, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingHorizontal: 13, borderRadius: 14, backgroundColor: '#EFF8F2' },
+  confirmationCopy: { minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  confirmationLabel: { color: '#246344', fontSize: 12, fontWeight: '800' },
+  viewCartAction: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 1, paddingLeft: 8 },
+  viewCartLabel: { color: Brand.colors.primary, fontSize: 11, fontWeight: '800' },
   actionPrice: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 3 },
   actionPairCount: { color: Brand.colors.secondary, fontSize: 11, fontWeight: '700' },
   actionTotal: { color: '#101B5A', fontSize: 16, fontWeight: '900' },
   addButton: { width: '100%', minHeight: 49, flexDirection: 'row', gap: 7, borderRadius: Brand.radius.pill, backgroundColor: '#F5C542', alignItems: 'center', justifyContent: 'center' },
+  addButtonSuccess: { backgroundColor: Brand.colors.success },
   addButtonLabel: { color: '#101B5A', fontSize: 13, fontWeight: '800' },
+  addButtonLabelSuccess: { color: '#FFFFFF' },
 });

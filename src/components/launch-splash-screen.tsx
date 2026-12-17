@@ -38,6 +38,7 @@ export function LaunchSplashScreen({ onComplete, firstRun }: Props) {
       <Animated.View key={scene} entering={FadeIn.duration(reducedMotion ? 0 : 180)} exiting={FadeOut.duration(reducedMotion ? 0 : 120)} style={styles.copy}>
         <Text accessibilityLabel={currentScene.headline} accessible style={[styles.headline, currentScene.brand && styles.brand]}>{currentScene.headline}</Text>
         {currentScene.subline ? <Text style={styles.subline}>{currentScene.subline}</Text> : null}
+        <Text style={styles.wholesaleOnly}>WHOLESALE ONLY</Text>
       </Animated.View>
     </View>
   );
@@ -49,4 +50,5 @@ const styles = StyleSheet.create({
   headline: { color: Brand.colors.ink, fontSize: 28, lineHeight: 36, fontWeight: '700', letterSpacing: -0.4, textAlign: 'center' },
   brand: { color: Brand.colors.primary, fontSize: 38, lineHeight: 46, fontWeight: '700', letterSpacing: -0.8 },
   subline: { maxWidth: 320, marginTop: 12, color: '#66645F', fontSize: 13, lineHeight: 20, textAlign: 'center' },
+  wholesaleOnly: { marginTop: 10, color: '#000000', fontSize: 12, lineHeight: 16, fontWeight: '900', letterSpacing: 1.6, textAlign: 'center' },
 });

@@ -158,7 +158,7 @@ export function CatalogProvider({ children }: PropsWithChildren) {
     const activeSectionIds = config?.sectionCatalogues
       .filter((section) => section.active)
       .flatMap((section) => section.productIds) ?? [];
-    return [...new Set([...activeSectionIds, ...(config?.festivePickProductIds ?? [])]).values()].slice(0, 60);
+    return [...new Set([...(config?.trendingProductIds ?? []), ...(config?.womenPickProductIds ?? []), ...activeSectionIds, ...(config?.festivePickProductIds ?? [])]).values()].slice(0, 60);
   }, [config]);
   const curatedQueryKey = curatedIds.join('|');
   const curatedLoading = Boolean(db && curatedIds.length && !curatedProducts.length && curatedSettledKey !== curatedQueryKey);

@@ -1,5 +1,5 @@
 import type { BottomTabBarProps } from 'expo-router/build/react-navigation/bottom-tabs';
-import { Compass, House, Search, ShoppingBag, UserRound } from 'lucide-react-native';
+import { Compass, House, PackageCheck, ShoppingBag, UserRound } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Keyboard, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,6 +21,7 @@ const TABS = [
   { route: 'index', label: 'Home', Icon: House },
   { route: 'explore', label: 'Discover', Icon: Compass },
   { route: 'cart', label: 'Cart', Icon: ShoppingBag },
+  { route: 'my-orders', label: 'My Orders', Icon: PackageCheck },
   { route: 'profile', label: 'Account', Icon: UserRound },
 ] as const;
 
@@ -74,14 +75,6 @@ export default function TabBar({ state, navigation, lineCount, lines, subtotal, 
             );
           })}
         </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Search footwear"
-          hitSlop={4}
-          onPress={() => { void Haptics.selectionAsync(); navigation.navigate('explore'); }}
-          style={({ pressed }) => [styles.searchButton, pressed && styles.pressed]}>
-          <Search size={21} color={Brand.colors.primary} strokeWidth={1.9} />
-        </Pressable>
       </View>
     </View>
   );
@@ -94,15 +87,14 @@ const styles = StyleSheet.create({
   cartFloatCopy: { flex: 1, gap: 2 },
   cartFloatTitle: { color: '#FFFFFF', fontSize: 11, fontWeight: '800' },
   cartFloatTotal: { color: '#DDD9CF', fontSize: 10, fontWeight: '600' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 14 },
-  tabs: { flex: 1, height: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingHorizontal: 6, borderRadius: 32, backgroundColor: Brand.colors.surface, borderWidth: 1, borderColor: Brand.colors.line, elevation: 6, shadowColor: Brand.colors.ink, shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } },
-  tab: { flex: 1, minWidth: 48, height: 50, alignItems: 'center', justifyContent: 'center', borderRadius: 24, gap: 2 },
+  row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14 },
+  tabs: { flex: 1, height: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingHorizontal: 5, borderRadius: 32, backgroundColor: Brand.colors.surface, borderWidth: 1, borderColor: Brand.colors.line, elevation: 6, shadowColor: Brand.colors.ink, shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } },
+  tab: { flex: 1, minWidth: 0, height: 50, alignItems: 'center', justifyContent: 'center', borderRadius: 24, gap: 2 },
   selectedTab: { backgroundColor: Brand.colors.tint },
   iconWrap: { position: 'relative', width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
   label: { color: Brand.colors.secondary, fontSize: 10, lineHeight: 12, fontWeight: '600' },
   selectedLabel: { color: Brand.colors.primary },
   badge: { position: 'absolute', top: -5, right: -9, minWidth: 15, height: 15, paddingHorizontal: 3, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: '#C84938' },
   badgeText: { color: '#FFFFFF', fontSize: 8, fontWeight: '800' },
-  searchButton: { width: 52, height: 52, alignItems: 'center', justifyContent: 'center', borderRadius: 26, backgroundColor: Brand.colors.surface, borderWidth: 1, borderColor: Brand.colors.line, elevation: 4, shadowColor: Brand.colors.ink, shadowOpacity: 0.06, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } },
   pressed: { opacity: 0.72 },
 });

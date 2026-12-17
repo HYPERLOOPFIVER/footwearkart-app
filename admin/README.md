@@ -23,7 +23,7 @@ This workspace did not contain a Firestore rules file, and rules cannot be safel
 - `warehouses`: warehouse locations, activity state, and operator details.
 - `stock_movements`: receipt, adjustment, order reservation, and cancellation-return ledger.
 - `orders`: retailer and payment review, fulfillment state, carrier, tracking URL/reference, vehicle/driver, and customer-facing delivery note.
-- `store_config/commerce`: banners, home display settings, app appearance tokens, categories, brands, delivery settings, and retailer offers.
+- `store_config/commerce`: banners, home display settings, app appearance tokens, categories, brands, delivery settings, retailer offers, the ordered `trendingProductIds` selection, and the ordered `womenPickProductIds` selection managed from the Trending Products and Women’s Picks pages.
 - `coupons/{CODE}`: active window, discount, minimum order, redemption limit/count, and allowed retailer UIDs.
 - `users`: retailer account summaries for support and operations.
 
